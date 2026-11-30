@@ -25,6 +25,13 @@ summary=table(runID,string(runLabel),string(created,'yyyy-MM-dd HH:mm:ss.SSS Z')
     'VariableNames',{'RunID','Label','SavedAt','From','To','Pairs','Sampling','LongRun_pct', ...
     'GapClosed_pct_week','Shock_bp_week','HalfLife_years','PricingComplete','Objective', ...
     'Maturities_years','PricingFrom','PricingTo','PricingWeeks','Lambda','YieldRMSE_bp'});
+summary.LambdaMode="Not fitted"; summary.WindowWeeks=NaN; summary.LatestLambda=NaN;
+if model.PricingComplete
+    summary.LambdaMode="Full sample"; summary.LatestLambda=model.AppliedLambda(end);
+    if model.Settings.RollingLambda
+        summary.LambdaMode="Rolling"; summary.WindowWeeks=model.Settings.WindowWeeks;
+    end
+end
 writetable(summary,fullfile(staging,'summary.csv'));
 writetable(model.Parameters,fullfile(staging,'parameters.csv'));
 writetable(struct2table(s,'AsArray',true),fullfile(staging,'settings.csv'));
@@ -50,11 +57,15 @@ if model.PricingComplete
     n=numel(model.PricingDates); m=numel(model.Maturities);
     points=table(repmat(model.PricingDates,m,1),repelem(model.Maturities(:),n), ...
         model.ObservedYields(:),model.ModelYields(:),model.ObservedPrices(:),model.ModelPrices(:), ...
-        model.YieldErrorsBP(:),'VariableNames',{'Week','Years','ReferenceYield_decimal','ModelYield_decimal', ...
-        'ReferencePrice','ModelPrice','Error_bp'});
+        model.YieldErrorsBP(:),repmat(model.AppliedLambda,m,1), ...
+        'VariableNames',{'Week','Years','ReferenceYield_decimal','ModelYield_decimal', ...
+        'ReferencePrice','ModelPrice','Error_bp','AppliedLambda'});
     writetable(points,fullfile(staging,'pricing_points.csv'));
     writetable(table(model.LambdaGrid(:),model.LossGrid(:),'VariableNames',{'Lambda','MeanSquaredError'}), ...
         fullfile(staging,'lambda_fit.csv'));
+    if model.Settings.RollingLambda
+        writetable(model.Rolling,fullfile(staging,'rolling_lambda.csv'));
+    end
 end
 hashes=strings(size(files));
 for k=1:numel(files), hashes(k)=fileHash(fullfile(model.DataDir,files(k))); end

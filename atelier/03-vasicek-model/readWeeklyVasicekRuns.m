@@ -6,6 +6,7 @@ for k=1:numel(files)
     options=detectImportOptions(file,'TextType','string');
     dates={'From','To','PricingFrom','PricingTo'};
     options=setvartype(options,[{'RunID','Label','SavedAt','Sampling','Objective','Maturities_years'},dates],'string');
+    if ismember('LambdaMode',options.VariableNames), options=setvartype(options,'LambdaMode','string'); end
     item=readtable(file,options);
     % Step 1-only runs have no pricing dates. Do not ask the CSV reader to
     % guess a date format from columns that contain only missing values.
@@ -14,6 +15,12 @@ for k=1:numel(files)
         parsed=NaT(height(item),1);
         parsed(present)=datetime(values(present),'InputFormat','yyyy-MM-dd');
         item.(name{1})=parsed;
+    end
+    % Keep runs saved before rolling lambda was added usable in the same list.
+    if ~ismember('LambdaMode',item.Properties.VariableNames)
+        item.LambdaMode=repmat("Full sample",height(item),1);
+        item.LambdaMode(~logical(item.PricingComplete))="Not fitted";
+        item.WindowWeeks=nan(height(item),1); item.LatestLambda=item.Lambda;
     end
     runs=[runs;item]; %#ok<AGROW>
 end

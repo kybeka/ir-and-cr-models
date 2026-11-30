@@ -1,6 +1,6 @@
 # Weekly Vasicek dashboard
 
-One MATLAB window with **Estimation**, **Pricing**, and **Saved runs** tabs.
+One MATLAB window with **Estimation**, **Pricing**, **Calculations**, and **Saved runs** tabs.
 
 From the repo folder:
 
@@ -48,7 +48,8 @@ Both stages use the same sampling rule. Weekly-average pricing averages GSW yiel
 
 The pricing views answer different questions:
 
-- **Fit criterion:** how the chosen error measure changes with lambda. For yield fitting, the vertical scale is squared basis points. Price fitting uses squared price errors per $1 paid at maturity.
+- **Loss vs lambda:** how the chosen error measure changes with lambda. For yield fitting, the vertical scale is squared basis points. Price fitting uses squared price errors per $1 paid at maturity. With rolling enabled, choose a window end date to inspect that window's minimum, or choose the full-sample reference.
+- **Lambda over time:** a constant line for the single fit, or the trailing-window estimates when rolling is enabled. The dashed line is the full-sample reference.
 - **Average over sample / One week:** compare the average curves, or inspect a particular week. The date selector uses Friday week labels; source dates are saved separately.
 - **Yield history:** reference and model yields for the selected maturity.
 - **Model minus GSW:** the error each week, in basis points. Above zero means the model yield is too high.
@@ -57,6 +58,33 @@ The pricing views answer different questions:
 **A close average curve does not mean the model fits each week closely.** Positive and negative errors can cancel in the averages. Read the weekly error chart and RMSE alongside the average curves.
 
 All pricing errors are measured on the fitted sample. GSW yields are fitted reference curves, not individual bond quotes. Changing only maturities or the objective leaves step 1 usable, clears the previous pricing display, and lets you save step 1 alone or fit pricing again.
+
+### Rolling lambda
+
+Tick **Rolling lambda**, choose **Window length (weeks)**, and press **2. Fit pricing**. It starts switched off. The default window is 260 weekly observations, about five years; this is our starting choice, not a confirmed setting from the professor.
+
+For a window ending this Friday, the app fits lambda using that week's data and the preceding weeks in the window. It then moves forward one week and fits again. It uses the selected maturities and the same yield-error or price-error objective throughout.
+
+- Theta, rbar, and sigma stay fixed at the full chosen sample's step 1 estimates. Only lambda rolls.
+- The window needs the specified number of consecutive matched weeks. No partial windows are fitted. A missing week breaks windows until enough consecutive weeks are available again.
+- The first window-length-minus-one weeks have no rolling estimate. Those weeks and any broken windows are excluded from the pricing averages, errors, and curve selectors. Gaps stay visible in the charts.
+- Each priced week uses its own fitted lambda in the whole bond recursion. That lambda is held constant across the bond's maturity; this does not forecast future changes in lambda.
+
+These are **historical fits**, not a trading backtest. The window includes the endpoint week's yields, and step 1 uses the full chosen sample. A lower error therefore does not establish better future predictions. Rolling and single fits may also have different pricing dates; compare errors over a common period if you want to judge their relative fit fairly.
+
+The numeric `model.lambda` and `lambda_fit.csv` retain the **full-sample reference**. The lambda actually used for each priced week is `model.AppliedLambda`, also saved with every pricing point. `model.Rolling` contains the complete rolling series, including missing estimates during warm-up and gaps.
+
+## Follow the calculations
+
+Open **Calculations**, then choose **Estimation** or **Pricing**. The equations are rendered directly in MATLAB. Beneath each one, the app substitutes values from the current fit and explains the result in plain language.
+
+For estimation, choose an example week to follow the regression pair. The four blocks show the predicted rate and its error, theta from `1 - b`, rbar from `a / theta`, and sigma from the square root of the residual variance. The parameter estimates still use all the chosen sample's one-week pairs.
+
+For pricing, choose a priced week and a fitted maturity. The four blocks show the lambda objective and pricing kernel, the weekly recursion, the final bond price, and its annual yield beside GSW. In rolling mode the numbers use that week's rolling lambda and show the exact window used to fit it.
+
+Use **Recursion step (weeks)** to inspect an intermediate update of A and B. At step 1, both previous coefficients are zero. The price and yield blocks always use the final coefficients for the selected maturity; changing the inspected recursion step does not change that bond. Here `n` counts weeks to maturity, while the rolling-window length counts historical observations used to estimate lambda.
+
+The arithmetic uses annual rate decimals: 0.01 means 1%. Percentage and basis-point equivalents appear beside the results. Changing the fit updates these worked examples too; they are not hard-coded demonstrations.
 
 ## Save and compare experiments
 
@@ -78,9 +106,11 @@ Each folder contains:
 - `model.mat`: the full result for inspection in MATLAB.
 - `estimation.png`: the estimation tab.
 
-A run with pricing also contains `fit_by_maturity.csv`, `pricing_points.csv`, `lambda_fit.csv`, and `pricing.png`. Pricing points include the reference and model yields, implied prices, and errors for every matched week and maturity. The screenshots reflect the views selected when you save.
+A run with pricing also contains `fit_by_maturity.csv`, `pricing_points.csv`, `lambda_fit.csv`, and `pricing.png`. Pricing points include the reference and model yields, implied prices, errors, and applied lambda for every priced week and maturity. Rolling runs also save `rolling_lambda.csv` and `lambda-history.png`.
 
-Open **Saved runs** to compare settings and estimates. Choose two runs to overlay their average reference and model curves. Each curve uses its own run's dates and maturities; the comparison does not refit them on a common sample. The table includes dates, sample size, objective, and maturities so those differences are visible. Step 1-only runs can be compared in the table.
+The currently selected calculation example is saved as `calculation.png` and `calculation_example.mat` when it is available. Screenshots reflect the views selected when you save.
+
+Open **Saved runs** to compare settings and estimates. Choose two runs to overlay their average reference and model curves. Each curve uses its own run's pricing dates and maturities; the comparison does not refit them on a common sample. The table includes the rate-estimation dates, sample size, objective, maturities, lambda mode, window length, and priced-week count. Scroll sideways for the later columns. The curve legend shows the actual pricing dates. Step 1-only runs and older saved runs remain usable in the table.
 
 For a useful first comparison, save the default Friday fit, switch to weekly averages, run both steps again, and save a second named run. Hold dates, maturities, and the objective fixed to isolate the sampling change.
 
@@ -94,6 +124,11 @@ settings = struct('StartDate', datetime(2001,7,31), ...
     'Objective', 'Yield errors', 'Maturities', 1:10);
 estimate = estimateWeeklyVasicek('data/raw', settings);
 model = priceWeeklyVasicek('data/raw', estimate, settings);
+
+% Optional: refit just lambda over trailing 260-week windows.
+settings.RollingLambda = true;
+settings.WindowWeeks = 260;
+rollingModel = priceWeeklyVasicek('data/raw', estimate, settings);
 ```
 
 `fitWeeklyVasicekDashboard(dataDir, settings)` remains a convenience call for both steps. The older course scripts remain available with their existing settings.
@@ -103,6 +138,7 @@ model = priceWeeklyVasicek('data/raw', estimate, settings);
 ```matlab
 addpath('tests');
 checkWeeklyVasicekDashboard;
+checkWeeklyVasicekRolling;
 ```
 
-The checks compare the price fit with the existing script, recover a known lambda from generated yields, test missing pricing data and missing weeks, and exercise the real controls. They also check displayed units, weekly errors, individual-week curves, separate saves, saved data, input fingerprints, and stale-input handling.
+The checks compare the price fit with the existing script, recover known lambdas from generated yields, test missing pricing data and calendar gaps, and exercise the real controls. They check that a full-length rolling window reproduces the single fit under both objectives, and that changing future yields cannot affect an earlier lambda window. They also verify the formula arithmetic against the model's prices, displayed units, weekly errors, individual-week curves, separate saves, saved data, input fingerprints, and stale-input handling.

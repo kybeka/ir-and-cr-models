@@ -19,6 +19,10 @@ For the [dashboard](../atelier/03-vasicek-model/DASHBOARD.md), run `checkWeeklyV
 
 The expanded dashboard checks and all three weekly-model checks passed on November 30, 2026 in MATLAB R2026a Update 5. The new dashboard functions also passed MATLAB code analysis, and reopening the dashboard loaded the two saved comparison runs correctly.
 
+For the formula walkthrough and rolling lambda, also run `checkWeeklyVasicekRolling`. It checks known window-average lambdas, equivalence of a full-length window to the single fit under both objectives, independence from future yields, handling of missing calendar weeks, and the numerical bond-price and yield breakdowns. The dashboard checks also exercise the formula selectors, rolling checkbox and window length, per-window loss graph, rolling exports, and an unusably long window.
+
+These formula and rolling checks passed on November 30, 2026. MATLAB code analysis reported no issues in the changed model and dashboard functions. Both formula views and the rolling-lambda chart were rendered and visually checked.
+
 For [step 2](../atelier/03-vasicek-model/WEEKLY_PRICING.md), run `checkWeeklyBondPricing` from the same tests folder. It checks the weekly recursion against independent one-week, two-week, and deterministic prices; the source dates; price/yield conversions; and the lambda fit from several starting values. These checks also passed on November 30, 2026. The fitted weekly lambda is approximately `-0.068381`, using price errors as the objective.
 
 For [step 3](../atelier/03-vasicek-model/WEEKLY_TERM_PREMIUM.md), run `checkWeeklyTermPremium`. The checks passed on November 30, 2026: both splits add up to the model yield, the exact premium matches the handout's sum formula, and the exact rate component matches an independent normal-sum calculation. Tests also cover one-week bonds, zero lambda, and zero uncertainty. With this fixed-parameter model, the exact 10-year premium is about 162.47 basis points and is constant over time.

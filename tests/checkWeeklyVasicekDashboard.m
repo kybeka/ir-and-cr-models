@@ -63,6 +63,15 @@ ui=WeeklyVasicekDashboard(dataDir,output);
 figCleanup=onCleanup(@() delete(ui.Figure)); y=ui.Figure.UserData;
 assert(y.PricingComplete && strcmp(y.Settings.Objective,'Yield errors'));
 assert(y.YieldRMSE<=m.YieldRMSE+1e-8);
+assert(~y.Settings.RollingLambda);
+assert(ui.CalculationTab.UserData.Numbers.PredictedRate==y.Fitted(end));
+ui.CalculationStage.Value='Pricing'; feval(ui.CalculationStage.ValueChangedFcn,ui.CalculationStage,[]);
+assert(abs(ui.CalculationTab.UserData.Numbers.Price-y.ModelPrices(end,end))<1e-12);
+ui.CalculationStep.Value=1; ui.DrawCalculation([],[]);
+assert(ui.CalculationTab.UserData.Numbers.RecursionA==0);
+ui.CalculationStep.Value=520; ui.DrawCalculation([],[]);
+ui.Tabs.SelectedTab=ui.CalculationTab; drawnow;
+exportapp(ui.Figure,fullfile(output,'calculation-pricing.png'));
 assert(strcmp(ui.ReadableParameters.Data{1,2},'1.85%'));
 assert(strcmp(ui.ReadableParameters.Data{3,2},'13.51 bp'));
 ui.HistoryChoice.Value='2Y'; feval(ui.HistoryChoice.ValueChangedFcn,ui.HistoryChoice,[]);
@@ -107,6 +116,30 @@ assert(~contains(ui.CompareNote.Text,'Could not read'));
 ui.Tabs.SelectedTab=ui.ComparisonTab; drawnow;
 assert(strcmp(ui.Tabs.SelectedTab.Title,'Saved runs'));
 exportapp(ui.Figure,fullfile(output,'comparison.png'));
+
+% Rolling controls affect pricing only. The displayed formula uses that week's lambda.
+ui.RollingLambda.Value=true; ui.WindowWeeks.Value=52;
+feval(ui.RollingLambda.ValueChangedFcn,ui.RollingLambda,[]);
+assert(strcmp(ui.WindowWeeks.Enable,'on'));
+ui.FitPricing([],[]); rolling=ui.Figure.UserData;
+assert(rolling.PricingComplete && rolling.Settings.RollingLambda,ui.Status.Text);
+assert(rolling.theta==z.theta && rolling.sigma==z.sigma && rolling.rbar==z.rbar);
+assert(numel(rolling.PricingDates)==numel(z.PricingDates)-51);
+assert(abs(ui.CalculationTab.UserData.Numbers.Yield-rolling.ModelYields(end,end))<1e-12);
+ui.LambdaChoice.Value=ui.LambdaChoice.Items{2}; feval(ui.LambdaChoice.ValueChangedFcn,ui.LambdaChoice,[]);
+minimum=findobj(ui.LambdaFitAxes,'Type','line','Marker','o');
+assert(abs(minimum.XData-rolling.AppliedLambda(1))<1e-10);
+ui.RunName.Value='Rolling lambda - 52 weeks'; ui.Save([],[]);
+assert(~contains(ui.Status.Text,'Save did not finish'),ui.Status.Text);
+saved=getappdata(ui.Figure,'LastSavedRun');
+assert(isfile(fullfile(saved,'rolling_lambda.csv')) && isfile(fullfile(saved,'calculation.png')));
+runs=readWeeklyVasicekRuns(output);
+assert(any(runs.LambdaMode=="Rolling" & runs.WindowWeeks==52));
+% An impossible window must leave the rate estimates available.
+ui.WindowWeeks.Value=5200; ui.FitPricing([],[]);
+assert(~ui.Figure.UserData.PricingComplete && ui.Figure.UserData.theta==z.theta);
+ui.RollingLambda.Value=false; feval(ui.RollingLambda.ValueChangedFcn,ui.RollingLambda,[]);
+ui.FitPricing([],[]); assert(ui.Figure.UserData.PricingComplete);
 
 ui.From.Value=datetime(2005,1,1); ui.To.Value=datetime(2024,12,31);
 ui.Maturities.Value={'2Y','5Y','10Y'}; ui.Refit([],[]); z=ui.Figure.UserData;

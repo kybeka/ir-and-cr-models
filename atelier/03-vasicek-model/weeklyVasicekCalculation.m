@@ -1,0 +1,75 @@
+function example = weeklyVasicekCalculation(model,stage,index,years,recursionStep)
+% Text and numbers for the formula view, taken from the fitted model itself.
+blocks=repmat(struct('Title','','Formula',{{}},'Values','','Note',''),4,1);
+if strcmp(stage,'Estimation')
+    index=min(index,numel(model.Residual));
+    N=numel(model.Residual); sse=sum(model.Residual.^2);
+    blocks(1).Title='1. Fit next week''s rate';
+    blocks(1).Formula={'$r_{t+1}=a+b r_t+e_{t+1}$';'$\widehat{r}_{t+1}=\widehat{a}+\widehat{b}r_t$'};
+    blocks(1).Values=sprintf('%.8f + %.8f x %.8f = %.8f\nObserved next rate: %.8f\nError: %.8f = %.2f bp', ...
+        model.a,model.b,model.CurrentRate(index),model.Fitted(index),model.NextRate(index), ...
+        model.Residual(index),1e4*model.Residual(index));
+    blocks(1).Note='Choose a week to see one regression pair. The coefficients use all one-week pairs in the chosen sample.';
+    blocks(2).Title='2. Find the weekly adjustment';
+    blocks(2).Formula={'$\widehat{\theta}=1-\widehat{b}$'};
+    blocks(2).Values=sprintf('1 - %.8f = %.8f\nThat closes %.3f%% of the gap each week.',model.b,model.theta,100*model.theta);
+    blocks(2).Note='A small theta means slow movement toward the long-run rate. Theta is a weekly fraction, not an interest rate.';
+    blocks(3).Title='3. Find the long-run rate';
+    blocks(3).Formula={'$\widehat{a}=\widehat{\theta}\,\widehat{\bar r}$';'$\widehat{\bar r}=\frac{\widehat{a}}{\widehat{\theta}}$'};
+    blocks(3).Values=sprintf('%.8f / %.8f = %.8f\nLong-run annual rate: %.4f%%',model.a,model.theta,model.rbar,100*model.rbar);
+    blocks(3).Note='The rate is already annualized. Do not multiply rbar by 52. Dividing by a small theta makes this estimate sensitive.';
+    blocks(4).Title='4. Find the weekly shock size';
+    blocks(4).Formula={'$e_{t+1}=r_{t+1}-\widehat{r}_{t+1}$';'$\widehat{\sigma}=\sqrt{\frac{\sum e_{t+1}^{\,2}}{N-2}}$'};
+    blocks(4).Values=sprintf('Sum of squared errors: %.9g\nN - 2 = %d - 2 = %d\nSquare root: %.8f = %.2f bp',sse,N,N-2,model.sigma,1e4*model.sigma);
+    blocks(4).Note='We estimated two coefficients, so the denominator is N - 2. Sigma is the square root of the variance, not the variance itself.';
+    example.Context=sprintf('Equation (3) | example pair: %s to %s | rates in the arithmetic are decimals (0.01 = 1%%).', ...
+        string(model.PairStart(index),'dd-MMM-yyyy'),string(model.PairDates(index),'dd-MMM-yyyy'));
+    example.Numbers=struct('SSE',sse,'N',N,'PredictedRate',model.Fitted(index),'Residual',model.Residual(index));
+else
+    assert(model.PricingComplete,'Fit pricing before opening its calculation.');
+    j=find(model.Maturities==years,1); assert(~isempty(j),'Choose a fitted maturity.');
+    n=round(years/model.Delta); k=min(n,recursionStep);
+    r=model.PricingRate(index); lambda=model.AppliedLambda(index);
+    [A,B]=weeklyVasicekCoefficients(model.theta,model.rbar,model.sigma,lambda,model.Delta,n);
+    previousA=A(k); previousB=B(k);
+    drift=model.theta*model.rbar*previousB;
+    variance=0.5*model.sigma^2*previousB^2;
+    risk=-model.sigma*lambda*previousB;
+    logPrice=A(end)+B(end)*r; price=exp(logPrice); yield=-logPrice/years;
+    start=model.CalibrationDates(1); finish=model.CalibrationDates(end); count=numel(model.CalibrationDates);
+    if model.Settings.RollingLambda
+        row=find(model.Rolling.WindowEnd==model.PricingDates(index),1);
+        start=model.Rolling.WindowStart(row); finish=model.Rolling.WindowEnd(row); count=model.Settings.WindowWeeks;
+    end
+    symbol='y'; if strcmp(model.Settings.Objective,'Price errors'), symbol='p'; end
+    objective=['$\widehat{\lambda}=\arg\min_{\lambda}\frac{1}{KM}\sum_{t\in W}\sum_{j=1}^{M}(', ...
+        symbol,'_{t,j}^{\mathrm{model}}(\lambda)-',symbol,'_{t,j}^{\mathrm{GSW}})^2$'];
+    blocks(1).Title='1. Fit lambda, then discount for risk';
+    blocks(1).Formula={objective;'$p_t(n)=E_P[m_{t+1}p_{t+1}(n-1)]$'; ...
+        '$m_{t+1}=\exp(-r_t\Delta-\frac{1}{2}\lambda^2-\lambda\epsilon_{t+1})$'};
+    blocks(1).Values=sprintf('lambda = %.8f | K = %d weeks | M = %d\nWindow: %s to %s', ...
+        lambda,count,numel(model.Maturities),string(start,'dd-MMM-yyyy'),string(finish,'dd-MMM-yyyy'));
+    blocks(1).Note='Equations (4)-(5). The recursion averages over the normal shock analytically. We keep the step 1 estimates fixed.';
+    blocks(2).Title=sprintf('2. Inspect recursion step %d of %d',k,n);
+    blocks(2).Formula={'$B_k=(1-\theta)B_{k-1}-\Delta$'; ...
+        '$A_k=A_{k-1}+\theta\bar r B_{k-1}+\frac{1}{2}\sigma^2 B_{k-1}^2-\sigma\lambda B_{k-1}$'};
+    blocks(2).Values=sprintf('B: %.8g x %.8g - 1/52 = %.8g\nA: %.8g + %.8g + %.8g + %.8g\nA at this step = %.8g', ...
+        1-model.theta,previousB,B(k+1),previousA,drift,variance,risk,A(k+1));
+    blocks(2).Note=sprintf('Start with A_0 = B_0 = 0. Both updates use the previous step. The final bond below uses all %d steps.',n);
+    blocks(3).Title='3. Turn the final coefficients into a price';
+    blocks(3).Formula={'$\log p_t(n)=A_n+B_n r_t$';'$p_t(n)=\exp(A_n+B_n r_t)$'};
+    blocks(3).Values=sprintf('%.8g + %.8g x %.8g = %.8g\nexp(%.8g) = %.8f per $1 paid at maturity', ...
+        A(end),B(end),r,logPrice,logPrice,price);
+    blocks(3).Note='Equation (6). This is a zero-coupon bond: no payments before maturity. Its model price need not match the GSW-implied price.';
+    blocks(4).Title='4. Convert the price into an annual yield';
+    blocks(4).Formula={'$\tau=n\Delta$';'$y_t(\tau)=-\frac{\log p_t(n)}{n\Delta}$'};
+    blocks(4).Values=sprintf('%d x 1/52 = %.4g years\n- (%.8g) / %.4g = %.8f = %.4f%%\nGSW: %.4f%% | model minus GSW: %.2f bp', ...
+        n,years,logPrice,years,yield,100*yield,100*model.ObservedYields(index,j),model.YieldErrorsBP(index,j));
+    blocks(4).Note='The yield uses continuous compounding and is already an annual rate. Here n counts weeks to maturity, not the data-window length.';
+    example.Context=sprintf('Pricing week: %s | maturity: %g years = %d weeks | lambda = %.6f | arithmetic uses annual rate decimals.', ...
+        string(model.PricingDates(index),'dd-MMM-yyyy'),years,n,lambda);
+    example.Numbers=struct('A',A(end),'B',B(end),'LogPrice',logPrice,'Price',price,'Yield',yield, ...
+        'RecursionA',A(k+1),'RecursionB',B(k+1),'PreviousA',previousA,'Drift',drift,'Variance',variance,'Risk',risk);
+end
+example.Blocks=blocks;
+end

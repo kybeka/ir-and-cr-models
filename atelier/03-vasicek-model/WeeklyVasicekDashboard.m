@@ -26,7 +26,8 @@ labelAt(controls,'Run name',3,6);
 runName=uieditfield(controls,'text','Value','My experiment'); runName.Layout.Row=3; runName.Layout.Column=[7 8];
 status=uilabel(rootLayout,'Text','Estimating the weekly rate...','WordWrap','on');
 tabs=uitabgroup(rootLayout);
-estTab=uitab(tabs,'Title','Estimation'); priceTab=uitab(tabs,'Title','Pricing'); compareTab=uitab(tabs,'Title','Saved runs');
+estTab=uitab(tabs,'Title','Estimation'); priceTab=uitab(tabs,'Title','Pricing');
+calcTab=uitab(tabs,'Title','Calculations'); compareTab=uitab(tabs,'Title','Saved runs');
 
 %% Estimation: useful units first, followed by the exact values used in the equations.
 eg=uigridlayout(estTab,[2 3]); eg.ColumnWidth={350,'1x','1x'}; eg.RowHeight={'1x','1x'};
@@ -47,9 +48,16 @@ resAx=uiaxes(eg); resAx.Layout.Row=2; resAx.Layout.Column=3;
 
 %% Pricing: averages, individual weeks and errors all use the same matched dates.
 pg=uigridlayout(priceTab,[3 3]); pg.ColumnWidth={350,'1x','1x'}; pg.RowHeight={32,'1x','1x'};
-pl=uigridlayout(pg,[5 1]); pl.Layout.Row=[1 3]; pl.RowHeight={24,100,32,100,'1x'};
+pl=uigridlayout(pg,[6 1]); pl.Layout.Row=[1 3]; pl.RowHeight={24,85,55,32,100,'1x'};
 uilabel(pl,'Text','Maturities (Ctrl/Cmd-click for several)');
 matList=uilistbox(pl,'Items',cellstr(compose('%dY',1:30)),'Multiselect','on','Value',cellstr(compose('%dY',1:10)));
+rollingControls=uigridlayout(pl,[2 2]); rollingControls.RowHeight={18,27}; rollingControls.Padding=[0 0 0 0]; rollingControls.RowSpacing=3;
+rollingCheck=uicheckbox(rollingControls,'Text','Rolling lambda','Value',false,'Tooltip', ...
+    'Refit lambda over trailing windows. Theta, rbar and sigma stay fixed at their full-sample step 1 estimates.');
+rollingCheck.Layout.Row=2; rollingCheck.Layout.Column=1;
+labelAt(rollingControls,'Window length (weeks)',1,2);
+windowWeeks=uispinner(rollingControls,'Value',260,'Limits',[12 5200],'Step',1,'RoundFractionalValues','on','Enable','off');
+windowWeeks.Layout.Row=2; windowWeeks.Layout.Column=2;
 priceButton=uibutton(pl,'Text','2. Fit pricing','ButtonPushedFcn',@fitPricing);
 pricingSummary=uilabel(pl,'WordWrap','on','FontSize',13);
 fitTable=uitable(pl,'ColumnEditable',false,'ColumnName',{'Yrs','GSW %','Model %','RMSE bp','Bias bp'}, ...
@@ -58,11 +66,47 @@ viewControls=uigridlayout(pg,[1 2]); viewControls.Layout.Row=1; viewControls.Lay
 viewControls.Padding=[0 0 0 0];
 curveView=uidropdown(viewControls,'Items',{'Average over sample','One week'},'ValueChangedFcn',@drawCurve);
 curveWeek=uidropdown(viewControls,'Items',{'No pricing fit'},'Enable','off','ValueChangedFcn',@drawCurve);
-lossAx=uiaxes(pg); lossAx.Layout.Row=2; lossAx.Layout.Column=2;
+lambdaTabs=uitabgroup(pg); lambdaTabs.Layout.Row=2; lambdaTabs.Layout.Column=2;
+lambdaFitTab=uitab(lambdaTabs,'Title','Loss vs lambda'); lambdaTimeTab=uitab(lambdaTabs,'Title','Lambda over time');
+lambdaGrid=uigridlayout(lambdaFitTab,[2 1]); lambdaGrid.RowHeight={26,'1x'};
+lambdaChoice=uidropdown(lambdaGrid,'Items',{'Full-sample reference'},'ValueChangedFcn',@drawLambdaFit);
+lossAx=uiaxes(lambdaGrid);
+lambdaTimeGrid=uigridlayout(lambdaTimeTab,[1 1]); lambdaTimeAx=uiaxes(lambdaTimeGrid);
 curveAx=uiaxes(pg); curveAx.Layout.Row=2; curveAx.Layout.Column=3;
 bottom=uigridlayout(pg,[3 1]); bottom.Layout.Row=3; bottom.Layout.Column=[2 3]; bottom.RowHeight={26,'1x','1x'};
 historyChoice=uidropdown(bottom,'Items',{'10Y'},'ValueChangedFcn',@drawHistory);
 historyAx=uiaxes(bottom); errorAx=uiaxes(bottom);
+
+%% Calculations: rendered equations beside the actual arithmetic for one example.
+calculationLayout=uigridlayout(calcTab,[3 1]); calculationLayout.RowHeight={60,40,'1x'};
+calculationControls=uigridlayout(calculationLayout,[2 4]); calculationControls.Padding=[0 0 0 0]; calculationControls.RowHeight={18,28};
+calculationControls.ColumnWidth={'1x',210,150,170};
+labelAt(calculationControls,'Calculation',1,1); labelAt(calculationControls,'Example week',1,2);
+labelAt(calculationControls,'Bond maturity',1,3); labelAt(calculationControls,'Recursion step (weeks)',1,4);
+calcStage=uidropdown(calculationControls,'Items',{'Estimation','Pricing'},'ValueChangedFcn',@calculationStageChanged);
+calcStage.Layout.Row=2; calcStage.Layout.Column=1;
+calcWeek=uidropdown(calculationControls,'Items',{'Fit rates first'},'ValueChangedFcn',@drawCalculation);
+calcWeek.Layout.Row=2; calcWeek.Layout.Column=2;
+calcMaturity=uidropdown(calculationControls,'Items',{'10Y'},'Enable','off','ValueChangedFcn',@drawCalculation);
+calcMaturity.Layout.Row=2; calcMaturity.Layout.Column=3;
+calcStep=uispinner(calculationControls,'Value',520,'Limits',[1 520],'Step',1,'RoundFractionalValues','on', ...
+    'Enable','off','ValueChangedFcn',@drawCalculation); calcStep.Layout.Row=2; calcStep.Layout.Column=4;
+calcContext=uilabel(calculationLayout,'WordWrap','on');
+blockGrid=uigridlayout(calculationLayout,[2 2]);
+blockTitles=gobjects(4,1); blockValues=gobjects(4,1); blockNotes=gobjects(4,1); blockMath=gobjects(4,3);
+blockEquationGrids=gobjects(4,1);
+for blockIndex=1:4
+    panel=uipanel(blockGrid);
+    block=uigridlayout(panel,[4 1]); block.RowHeight={22,95,60,'1x'}; block.RowSpacing=5; block.Padding=[8 4 8 4];
+    blockTitles(blockIndex)=uilabel(block,'FontSize',14,'FontWeight','bold');
+    equations=uigridlayout(block,[3 1]); equations.Padding=[0 0 0 0]; equations.RowSpacing=0;
+    blockEquationGrids(blockIndex)=equations;
+    for mathIndex=1:3
+        blockMath(blockIndex,mathIndex)=uilabel(equations,'Interpreter','latex','FontSize',16);
+    end
+    blockValues(blockIndex)=uilabel(block,'WordWrap','on','VerticalAlignment','top','FontSize',13);
+    blockNotes(blockIndex)=uilabel(block,'WordWrap','on','VerticalAlignment','top','FontSize',12);
+end
 
 %% Saved runs survive closing MATLAB. The table includes the settings behind each result.
 cg=uigridlayout(compareTab,[4 1]); cg.RowHeight={45,230,35,'1x'};
@@ -78,30 +122,37 @@ compareAx=uiaxes(cg);
 model=[]; estimate=[]; dirty=true; savedRuns=table();
 rateControls={from,to,sampling};
 for controlIndex=1:numel(rateControls), rateControls{controlIndex}.ValueChangedFcn=@markDirty; end
-pricingControls={objective,matList};
+pricingControls={objective,matList,rollingCheck,windowWeeks};
 for controlIndex=1:numel(pricingControls), pricingControls{controlIndex}.ValueChangedFcn=@markPricingDirty; end
 ui=struct('Figure',fig,'Tabs',tabs,'From',from,'To',to,'Sampling',sampling,'Objective',objective, ...
     'Maturities',matList,'HistoryChoice',historyChoice,'CurveView',curveView,'CurveWeek',curveWeek, ...
     'Status',status,'ReadableParameters',readable,'PricingSummary',pricingSummary,'ErrorAxes',errorAx, ...
     'CurveAxes',curveAx,'RunName',runName,'RunsTable',runsTable,'CompareA',compareA,'CompareB',compareB,'CompareNote',compareNote, ...
-    'ComparisonTab',compareTab, ...
+    'ComparisonTab',compareTab,'CalculationTab',calcTab,'CalculationStage',calcStage,'CalculationWeek',calcWeek, ...
+    'CalculationMaturity',calcMaturity,'CalculationStep',calcStep,'CalculationContext',calcContext, ...
+    'RollingLambda',rollingCheck,'WindowWeeks',windowWeeks,'LambdaChoice',lambdaChoice,'LambdaTabs',lambdaTabs, ...
+    'LambdaTimeAxes',lambdaTimeAx,'LambdaFitAxes',lossAx,'DrawCalculation',@drawCalculation, ...
     'Estimate',@estimateRates,'FitPricing',@fitPricing,'Refit',@refit,'Save',@saveResults,'RefreshRuns',@refreshRuns);
 refreshRuns([],[]); refit([],[]);
 
     function settings=readSettings
         settings=struct('StartDate',from.Value,'EndDate',to.Value,'Sampling',sampling.Value, ...
-            'Objective',objective.Value,'Maturities',cellfun(@(s) sscanf(s,'%d'),matList.Value));
+            'Objective',objective.Value,'Maturities',cellfun(@(s) sscanf(s,'%d'),matList.Value), ...
+            'RollingLambda',rollingCheck.Value,'WindowWeeks',windowWeeks.Value);
     end
 
     function markDirty(~,~)
         dirty=true; status.Text='Dates or sampling changed. Press 1. Estimate rates, then 2. Fit pricing.';
+        calcContext.Text='Inputs changed. Estimate rates again to update these calculations.';
         saveButton.Enable='off'; priceButton.Enable='off';
     end
 
     function markPricingDirty(~,~)
+        if rollingCheck.Value, windowWeeks.Enable='on'; else, windowWeeks.Enable='off'; end
         if isempty(estimate) || dirty, return; end
         model=estimate; model.Settings=readSettings();
         clearPricing('Pricing inputs changed. Press 2. Fit pricing. Step 1 is unchanged.');
+        calculationStageChanged([],[]);
         fig.UserData=model; status.Text='Step 1 is ready. Pricing inputs changed; fit pricing again or save step 1 only.';
     end
 
@@ -135,6 +186,7 @@ refreshRuns([],[]); refit([],[]);
             title(resAx,'Weekly regression errors'); ylabel(resAx,'Error (bp)');
             clearPricing(model.PricingMessage);
             dirty=false; fig.UserData=model;
+            calculationStageChanged([],[]);
             priceButton.Enable='on'; saveButton.Enable='on';
             status.Text=sprintf('Step 1 ready | %s to %s | %s | %d weekly observations. Pricing is a separate step.', ...
                 string(model.Dates(1),'dd-MMM-yyyy'),string(model.Dates(end),'dd-MMM-yyyy'), ...
@@ -147,7 +199,7 @@ refreshRuns([],[]); refit([],[]);
 
     function clearPricing(message)
         pricingSummary.Text=message; fitTable.Data={};
-        for ax={lossAx,curveAx,historyAx,errorAx}, cla(ax{1}); title(ax{1},'Fit pricing to show results'); end
+        for ax={lossAx,lambdaTimeAx,curveAx,historyAx,errorAx}, cla(ax{1}); title(ax{1},'Fit pricing to show results'); end
         curveWeek.Items={'No pricing fit'}; curveWeek.Enable='off'; historyChoice.Enable='off';
     end
 
@@ -162,25 +214,109 @@ refreshRuns([],[]); refit([],[]);
             pricingSummary.Text=sprintf(['STEP 2 | lambda = %.6f\nYield RMSE: %.1f bp (%.2f percentage points)\n', ...
                 '%d matched weeks; %d excluded.\nAverages can hide weekly errors.'], ...
                 model.lambda,model.YieldRMSE,model.YieldRMSE/100,numel(model.PricingDates),model.DroppedPricingWeeks);
-            cla(lossAx); scale=1;
-            if strcmp(model.Settings.Objective,'Yield errors'), scale=1e8; end
-            plot(lossAx,model.LambdaGrid,scale*model.LossGrid,'LineWidth',1.5); hold(lossAx,'on');
-            plot(lossAx,model.lambda,scale*model.Loss,'o','MarkerSize',8,'LineWidth',2); hold(lossAx,'off'); grid(lossAx,'on');
-            title(lossAx,['Fit criterion: ',model.Settings.Objective]); xlabel(lossAx,'lambda (weekly)');
-            if scale==1e8, ylabel(lossAx,'Mean squared error (bp squared)'); else, ylabel(lossAx,'Mean squared price error ($1 face value)'); end
+            lambdaChoice.Items={'Full-sample reference'};
+            if model.Settings.RollingLambda
+                lambdaChoice.Items=[{'Full-sample reference'},cellstr(string(model.PricingDates,'yyyy-MM-dd'))'];
+                lambdaChoice.Value=lambdaChoice.Items{end};
+                pricingSummary.Text=sprintf(['Rolling lambda | %d-week windows\nLatest: %.6f | full-sample reference: %.6f\n', ...
+                    'Yield RMSE: %.1f bp | %d priced weeks\n%d warm-up/gap weeks not priced.\nStep 1 uses the full chosen sample.'], ...
+                    model.Settings.WindowWeeks,model.AppliedLambda(end),model.lambda,model.YieldRMSE, ...
+                    numel(model.PricingDates),model.UnpricedWindowWeeks);
+            end
+            drawLambdaFit([],[]); drawLambdaHistory;
             previous=historyChoice.Value; historyChoice.Items=cellstr(compose('%dY',model.Maturities));
             if ismember(previous,historyChoice.Items), historyChoice.Value=previous; else, historyChoice.Value=historyChoice.Items{end}; end
             historyChoice.Enable='on';
             curveWeek.Items=cellstr(string(model.PricingDates,'yyyy-MM-dd')); curveWeek.Value=curveWeek.Items{end};
-            drawCurve([],[]); drawHistory([],[]); fig.UserData=model;
+            drawCurve([],[]); drawHistory([],[]); calculationStageChanged([],[]); fig.UserData=model;
             status.Text=sprintf('Both steps ready | pricing: %s to %s | %s | fitted to this sample, not future-data forecasts.', ...
                 string(model.PricingDates(1),'dd-MMM-yyyy'),string(model.PricingDates(end),'dd-MMM-yyyy'),model.Settings.Sampling);
         catch err
             model=estimate; model.Settings=readSettings(); model.PricingMessage=['Pricing unavailable: ',err.message];
             clearPricing(model.PricingMessage); fig.UserData=model;
+            calculationStageChanged([],[]);
             status.Text=['Step 1 is ready and can be saved. ',model.PricingMessage];
         end
         priceButton.Enable='on'; saveButton.Enable='on'; drawnow;
+    end
+
+    function drawLambdaFit(~,~)
+        if isempty(model) || ~model.PricingComplete, return; end
+        if strcmp(lambdaChoice.Value,'Full-sample reference')
+            fit=struct('Grid',model.LambdaGrid,'LossGrid',model.LossGrid,'Lambda',model.lambda,'Loss',model.Loss);
+            heading='Full-sample lambda fit';
+        else
+            last=find(model.CalibrationDates==datetime(lambdaChoice.Value,'InputFormat','yyyy-MM-dd'),1);
+            rows=last-model.Settings.WindowWeeks+1:last;
+            fit=fitWeeklyVasicekLambda(model.LogPriceBase(rows,:),model.LogPriceSensitivity, ...
+                model.Maturities,model.CalibrationYields(rows,:),model.Settings.Objective);
+            heading=sprintf('%d-week fit ending %s',model.Settings.WindowWeeks,lambdaChoice.Value);
+        end
+        scale=1; if strcmp(model.Settings.Objective,'Yield errors'), scale=1e8; end
+        cla(lossAx); plot(lossAx,fit.Grid,scale*fit.LossGrid,'LineWidth',1.5); hold(lossAx,'on');
+        plot(lossAx,fit.Lambda,scale*fit.Loss,'o','MarkerSize',8,'LineWidth',2); hold(lossAx,'off'); grid(lossAx,'on');
+        title(lossAx,heading); xlabel(lossAx,'lambda (weekly)');
+        if scale==1e8, ylabel(lossAx,'Mean squared error (bp squared)'); else, ylabel(lossAx,'Mean squared price error ($1 face value)'); end
+    end
+
+    function drawLambdaHistory
+        cla(lambdaTimeAx);
+        if model.Settings.RollingLambda
+            plot(lambdaTimeAx,model.Rolling.WindowEnd,model.Rolling.Lambda,'LineWidth',1.2);
+            yline(lambdaTimeAx,model.lambda,'--','Full-sample reference');
+            title(lambdaTimeAx,sprintf('Trailing %d-week lambda | fixed step 1 estimates',model.Settings.WindowWeeks));
+        else
+            plot(lambdaTimeAx,model.CalibrationDates,repmat(model.lambda,numel(model.CalibrationDates),1),'LineWidth',1.2);
+            title(lambdaTimeAx,'Single lambda fitted over the whole sample');
+        end
+        grid(lambdaTimeAx,'on'); ylabel(lambdaTimeAx,'lambda (weekly)'); xlabel(lambdaTimeAx,'Window end week');
+    end
+
+    function calculationStageChanged(~,~)
+        if isempty(model), return; end
+        if strcmp(calcStage.Value,'Estimation')
+            calcWeek.Items=cellstr(string(model.PairDates,'yyyy-MM-dd')); calcWeek.Enable='on';
+            calcMaturity.Enable='off'; calcStep.Enable='off';
+        elseif model.PricingComplete
+            calcWeek.Items=cellstr(string(model.PricingDates,'yyyy-MM-dd')); calcWeek.Enable='on';
+            previous=calcMaturity.Value; calcMaturity.Items=cellstr(compose('%dY',model.Maturities));
+            if ismember(previous,calcMaturity.Items), calcMaturity.Value=previous; else, calcMaturity.Value=calcMaturity.Items{end}; end
+            calcMaturity.Enable='on'; calcStep.Enable='on';
+        else
+            calcWeek.Items={'Fit pricing first'}; calcWeek.Enable='off'; calcMaturity.Enable='off'; calcStep.Enable='off';
+        end
+        calcWeek.Value=calcWeek.Items{end}; drawCalculation([],[]);
+    end
+
+    function drawCalculation(~,~)
+        if isempty(model) || dirty, return; end
+        if strcmp(calcStage.Value,'Pricing') && ~model.PricingComplete
+            calcContext.Text='Step 1 is available. Fit pricing to see equations (4)-(7) with numbers.';
+            calcTab.UserData=[];
+            for exampleBlock=1:4
+                blockTitles(exampleBlock).Text=''; blockValues(exampleBlock).Text=''; blockNotes(exampleBlock).Text='';
+                for mathSlot=1:3, blockMath(exampleBlock,mathSlot).Text=''; end
+            end
+            return;
+        end
+        index=find(strcmp(calcWeek.Items,calcWeek.Value),1);
+        years=sscanf(calcMaturity.Value,'%d');
+        limit=52*years; previousStep=calcStep.Value; lastStep=previousStep==calcStep.Limits(2);
+        calcStep.Value=min(previousStep,limit); calcStep.Limits=[1 limit];
+        if lastStep, calcStep.Value=limit; end
+        example=weeklyVasicekCalculation(model,calcStage.Value,index,years,calcStep.Value);
+        calcContext.Text=example.Context; calcTab.UserData=example;
+        for exampleBlock=1:4
+            item=example.Blocks(exampleBlock);
+            blockTitles(exampleBlock).Text=item.Title; blockValues(exampleBlock).Text=item.Values; blockNotes(exampleBlock).Text=item.Note;
+            heights={0,0,0};
+            for mathSlot=1:numel(item.Formula), heights{mathSlot}='1x'; end
+            blockEquationGrids(exampleBlock).RowHeight=heights;
+            for mathSlot=1:3
+                blockMath(exampleBlock,mathSlot).Text='';
+                if mathSlot<=numel(item.Formula), blockMath(exampleBlock,mathSlot).Text=item.Formula{mathSlot}; end
+            end
+        end
     end
 
     function drawCurve(~,~)
@@ -201,11 +337,14 @@ refreshRuns([],[]); refit([],[]);
     function drawHistory(~,~)
         if isempty(model) || ~model.PricingComplete, return; end
         maturity=sscanf(historyChoice.Value,'%d'); j=find(model.Maturities==maturity,1);
-        cla(historyAx); plot(historyAx,model.PricingDates,100*model.ObservedYields(:,j), ...
-            model.PricingDates,100*model.ModelYields(:,j),'--','LineWidth',1.1); grid(historyAx,'on');
+        % Leave gaps visible when rolling windows cannot be fitted.
+        dates=(model.PricingDates(1):calweeks(1):model.PricingDates(end))';
+        [~,rows]=ismember(model.PricingDates,dates); values=nan(numel(dates),3);
+        values(rows,:)=[100*model.ObservedYields(:,j),100*model.ModelYields(:,j),model.YieldErrorsBP(:,j)];
+        cla(historyAx); plot(historyAx,dates,values(:,1),dates,values(:,2),'--','LineWidth',1.1); grid(historyAx,'on');
         title(historyAx,sprintf('%d-year yield | weekly RMSE %.1f bp',maturity,model.Fit.RMSE_bp(j)));
         ylabel(historyAx,'Yield (%)'); legend(historyAx,'GSW reference','Model','Location','best');
-        cla(errorAx); plot(errorAx,model.PricingDates,model.YieldErrorsBP(:,j),'LineWidth',1); yline(errorAx,0,':'); grid(errorAx,'on');
+        cla(errorAx); plot(errorAx,dates,values(:,3),'LineWidth',1); yline(errorAx,0,':'); grid(errorAx,'on');
         title(errorAx,'Model minus GSW | above zero means the model yield is too high'); ylabel(errorAx,'Error (bp)');
     end
 
@@ -218,10 +357,18 @@ refreshRuns([],[]); refit([],[]);
             status.Text=sprintf('Run: %s | %s to %s | %s | rates estimated; pricing fitted: %s', ...
                 runName.Value,string(model.Dates(1),'dd-MMM-yyyy'),string(model.Dates(end),'dd-MMM-yyyy'), ...
                 model.Settings.Sampling,string(model.PricingComplete));
-            original=tabs.SelectedTab; restore=onCleanup(@() restoreTab(original));
+            original=tabs.SelectedTab; originalLambda=lambdaTabs.SelectedTab;
+            restore=onCleanup(@() restoreTab(original,originalLambda));
             tabs.SelectedTab=estTab; drawnow; exportapp(fig,fullfile(runDir,'estimation.png'));
             if model.PricingComplete
                 tabs.SelectedTab=priceTab; drawnow; exportapp(fig,fullfile(runDir,'pricing.png'));
+                if model.Settings.RollingLambda
+                    lambdaTabs.SelectedTab=lambdaTimeTab; drawnow; exportapp(fig,fullfile(runDir,'lambda-history.png'));
+                end
+            end
+            if ~isempty(calcTab.UserData)
+                tabs.SelectedTab=calcTab; drawnow; exportapp(fig,fullfile(runDir,'calculation.png'));
+                example=calcTab.UserData; save(fullfile(runDir,'calculation_example.mat'),'example');
             end
             clear restore;
             refreshRuns([],[]); status.Text=sprintf('Saved "%s" as a new run. Compare it in Saved runs.',runName.Value);
@@ -232,8 +379,8 @@ refreshRuns([],[]); refit([],[]);
         saveButton.Enable='on';
     end
 
-    function restoreTab(tab)
-        if isvalid(fig), tabs.SelectedTab=tab; end
+    function restoreTab(tab,lambdaTab)
+        if isvalid(fig), tabs.SelectedTab=tab; lambdaTabs.SelectedTab=lambdaTab; end
     end
 
     function refreshRuns(~,~)
@@ -243,20 +390,24 @@ refreshRuns([],[]); refit([],[]);
                 runsTable.Data={}; title(compareAx,'Save a run to start comparing'); return;
             end
             display=savedRuns(:,{'Label','From','To','Sampling','Pairs','LongRun_pct','GapClosed_pct_week', ...
-                'Shock_bp_week','HalfLife_years','Objective','Maturities_years','Lambda','YieldRMSE_bp'});
+                'Shock_bp_week','HalfLife_years','Objective','Maturities_years','Lambda','LatestLambda','LambdaMode','WindowWeeks','PricingWeeks','YieldRMSE_bp'});
             display.From=string(display.From,'yyyy-MM-dd'); display.To=string(display.To,'yyyy-MM-dd');
             display.LongRun_pct=compose("%.2f",display.LongRun_pct);
             display.GapClosed_pct_week=compose("%.3f",display.GapClosed_pct_week);
             display.Shock_bp_week=compose("%.2f",display.Shock_bp_week);
             display.HalfLife_years=compose("%.2f",display.HalfLife_years);
             display.Lambda=compose("%.6f",display.Lambda);
+            display.LatestLambda=compose("%.6f",display.LatestLambda);
+            display.WindowWeeks=compose("%.0f",display.WindowWeeks);
+            display.WindowWeeks(savedRuns.LambdaMode~="Rolling")="—";
             display.YieldRMSE_bp=compose("%.1f",display.YieldRMSE_bp);
             display.Lambda(~savedRuns.PricingComplete)="Not fitted";
+            display.LatestLambda(~savedRuns.PricingComplete)="Not fitted";
             display.YieldRMSE_bp(~savedRuns.PricingComplete)="Not fitted";
             runsTable.Data=display;
-            runsTable.ColumnName={'Name','From','To','Sampling','Pairs','rbar %','Gap %/wk','Shock bp/wk', ...
-                'Half-life yr','Fit to','Maturities (years)','lambda /wk','RMSE bp'};
-            runsTable.ColumnWidth={140,95,95,120,55,70,90,105,85,90,135,100,100};
+            runsTable.ColumnName={'Name','Rates from','Rates to','Sampling','Pairs','rbar %','Gap %/wk','Shock bp/wk', ...
+                'Half-life yr','Fit to','Maturities (years)','lambda ref.','Latest lambda','Lambda mode','Window weeks','Priced weeks','RMSE bp'};
+            runsTable.ColumnWidth={140,95,95,120,55,70,90,105,85,90,135,100,100,100,100,100,100};
             labels=cellstr(savedRuns.Label+" | "+savedRuns.SavedAt);
             choosers={compareA,compareB};
             for chooserIndex=1:numel(choosers)
@@ -280,7 +431,7 @@ refreshRuns([],[]); refit([],[]);
             if ~isfile(file), continue; end
             fit=readtable(file);
             plot(compareAx,fit.Years,fit.Reference_pct,'o-'); plot(compareAx,fit.Years,fit.Model_pct,'s--');
-            caption=sprintf('%s [%s to %s]',row.Label,string(row.From,'yyyy-MM-dd'),string(row.To,'yyyy-MM-dd'));
+            caption=sprintf('%s [%s to %s]',row.Label,string(row.PricingFrom,'yyyy-MM-dd'),string(row.PricingTo,'yyyy-MM-dd'));
             captions=[captions,{[caption,' | GSW'],[caption,' | model']}]; %#ok<AGROW>
         end
         hold(compareAx,'off'); grid(compareAx,'on'); xlabel(compareAx,'Years to maturity'); ylabel(compareAx,'Average annual yield (%)');

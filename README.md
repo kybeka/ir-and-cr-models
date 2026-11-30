@@ -4,7 +4,7 @@ Notes, MATLAB code, and data for the atelier part of the course at USI.
 
 ## Where to start
 
-For an interactive view, open the [MATLAB dashboard](atelier/03-vasicek-model/DASHBOARD.md): estimate weekly rates, inspect pricing errors, and save named runs to compare later.
+For an interactive view, open the [MATLAB dashboard](atelier/03-vasicek-model/DASHBOARD.md): estimate weekly rates, follow the formulas with actual numbers, inspect pricing and rolling lambda, and save named runs to compare later.
 
 **Current exercise:** [weekly Vasicek estimation](atelier/03-vasicek-model/WEEKLY_EXERCISE.md), using the 1-month Treasury rate. Start here to estimate `theta` and `rbar` from equation (3).
 
