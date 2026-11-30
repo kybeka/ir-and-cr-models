@@ -37,6 +37,10 @@ Results are saved to `results/generated/pca/`. The [shared PCA results](../resul
 
 ## 3. Vasicek: a model for interest rates
 
+**For the current weekly exercise:** open [WeeklyVasicek.m](03-vasicek-model/WeeklyVasicek.m). It uses the **1-month** Treasury rate observed **weekly**, with `Delta = 1/52`, to estimate equation (3). The [weekly exercise guide](03-vasicek-model/WEEKLY_EXERCISE.md) explains the calculation and results. Bond pricing and estimating `lambda` are the next stage.
+
+The earlier monthly example is described below.
+
 Open [VasicekCalibration.m](03-vasicek-model/VasicekCalibration.m).
 
 The Vasicek model assumes the short-term interest rate tends to move back towards a long-run average. The script estimates the model from the data, then compares its predicted yields with the observed yields.

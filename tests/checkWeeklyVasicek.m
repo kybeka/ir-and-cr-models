@@ -1,0 +1,24 @@
+function checkWeeklyVasicek
+% Check the weekly exercise without rerunning PCA or the video export.
+root = fileparts(fileparts(mfilename('fullpath')));
+script = fullfile(root, 'atelier', '03-vasicek-model', 'WeeklyVasicek.m');
+evalin('base', ['run(''', strrep(script, '''', ''''''), ''');']);
+evalin('base', "assert(Delta==1/52 && all(weekday(dates)==6));");
+evalin('base', "assert(all(days(pairEnd-pairStart)==7));");
+evalin('base', "assert(all(days(dates-Weekly.SourceDate)>=0 & days(dates-Weekly.SourceDate)<=4));");
+evalin('base', "assert(all(isfinite([a b sigma theta rbar])) && sigma>0);");
+evalin('base', "assert(abs(a-theta*rbar)<1e-12 && abs(b-(1-theta))<1e-12);");
+% Fitting changes instead of levels must give the same equation (3) estimates.
+evalin('base', "changeFit = X \ (rNext-rt); assert(norm(changeFit-[theta*rbar; -theta])<1e-10);");
+evalin('base', "assert(norm(X'*residual)<1e-10);");
+evalin('base', "assert(abs(sigma2-sum(residual.^2)/(nPairs-2))<1e-15);");
+evalin('base', "assert(abs(b^halfLifeWeeks-0.5)<1e-12);");
+evalin('base', "saved = readtable(fullfile(outputDir,'weekly_estimates.csv')); assert(abs(saved.theta-theta)<1e-12);");
+outputDir = evalin('base', 'outputDir');
+rateFigure = findall(groot, 'Type', 'figure', 'Name', 'Weekly Vasicek: 1-month Treasury rate');
+errorFigure = findall(groot, 'Type', 'figure', 'Name', 'Weekly Vasicek: regression checks');
+exportgraphics(rateFigure, fullfile(outputDir, 'weekly_rates.png'), 'Resolution', 120);
+exportgraphics(errorFigure, fullfile(outputDir, 'weekly_regression_checks.png'), 'Resolution', 120);
+close all;
+fprintf('PASS: weekly dates, equation (3), regression, saved estimates, and half-life\n');
+end

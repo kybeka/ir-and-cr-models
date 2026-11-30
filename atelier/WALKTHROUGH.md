@@ -93,6 +93,8 @@ The separate [shared PCA files](../results/provided/pca/) use different settings
 
 ## 3. Vasicek: can one simple interest-rate model explain the yields?
 
+**For the weekly class exercise, use the [weekly guide](03-vasicek-model/WEEKLY_EXERCISE.md).** It uses a 1-month rate observed weekly. The rest of this section describes the older monthly example and its different parameter names.
+
 Open [VasicekCalibration.m](03-vasicek-model/VasicekCalibration.m) and click **Run**.
 
 Vasicek assumes the short-term rate behaves like something attached to a loose spring:

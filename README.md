@@ -4,6 +4,8 @@ Notes, MATLAB code, and data for the atelier part of the course at USI.
 
 ## Where to start
 
+**Current exercise:** [weekly Vasicek estimation](atelier/03-vasicek-model/WEEKLY_EXERCISE.md), using the 1-month Treasury rate. Start here to estimate `theta` and `rbar` from equation (3).
+
 Open the [atelier guide](atelier/README.md), pick a topic, and run its MATLAB script. The data is already included.
 
 Use the [step-by-step walkthrough](atelier/WALKTHROUGH.md) alongside the scripts to understand the charts and results.

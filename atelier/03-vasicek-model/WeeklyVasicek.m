@@ -1,0 +1,112 @@
+%% 0. Settings for the weekly exercise
+clear; clc; close all;
+projectDir = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+dataFile = fullfile(projectDir, 'data', 'raw', 'DGS1MO.csv');
+outputDir = fullfile(projectDir, 'results', 'generated', 'vasicek-weekly');
+if ~isfolder(outputDir), mkdir(outputDir); end
+startDate = datetime(2001,7,31);
+Delta = 1/52;                  % one observation step is one week
+
+%% 1. Read the 1-month Treasury rate and take one observation per week
+T = readtable(dataFile, 'TreatAsMissing', {'.', 'NA', ''});
+assert(ismember('DGS1MO', T.Properties.VariableNames), 'The CSV must contain DGS1MO.');
+T.Properties.VariableNames{1} = 'Date';
+T.Date = datetime(T.Date);
+T = sortrows(T(:, {'Date', 'DGS1MO'}), 'Date');
+T = rmmissing(T);
+T = T(T.Date >= startDate, :);
+assert(height(T)>2 && numel(unique(T.Date))==height(T), 'Need distinct daily observations.');
+Daily = table2timetable(T);
+Daily.Rate = Daily.DGS1MO / 100; % 4% becomes 0.04; the rates are still annualized
+Daily.DGS1MO = [];
+Daily.SourceDate = Daily.Properties.RowTimes;
+
+% Use Friday's value, or the latest earlier value in that same week on holidays.
+firstFriday = dateshift(T.Date(1), 'start', 'week') + caldays(5);
+lastFriday = dateshift(T.Date(end), 'start', 'week') + caldays(5);
+if lastFriday > T.Date(end), lastFriday = lastFriday - calweeks(1); end
+weekDates = (firstFriday:calweeks(1):lastFriday)';
+Weekly = retime(Daily, weekDates, 'previous');
+ageDays = days(Weekly.Properties.RowTimes - Weekly.SourceDate);
+Weekly = Weekly(ageDays >= 0 & ageDays <= 4, :);
+assert(height(Weekly)>3, 'Need at least four weekly observations.');
+
+%% 2. Regress next week's rate on this week's rate
+dates = Weekly.Properties.RowTimes;
+r = Weekly.Rate;
+validPair = days(diff(dates)) == 7; % do not treat a missing week as a one-week step
+pairStart = dates(1:end-1); pairStart = pairStart(validPair);
+pairEnd = dates(2:end); pairEnd = pairEnd(validPair);
+rt = r(1:end-1); rt = rt(validPair);
+rNext = r(2:end); rNext = rNext(validPair);
+X = [ones(size(rt)), rt];
+nPairs = numel(rt);
+assert(nPairs>2 && rank(X)==2, 'Not enough variation to estimate the regression.');
+coefficients = X \ rNext;
+a = coefficients(1);
+b = coefficients(2);
+fitted = X * coefficients;
+residual = rNext - fitted;
+sigma2 = sum(residual.^2) / (nPairs - 2);
+sigma = sqrt(sigma2);           % weekly shock size, in annualized rate units
+coefficientCovariance = sigma2 * ((X' * X) \ eye(2));
+standardErrors = sqrt(diag(coefficientCovariance));
+
+%% 3. Match the regression to equation (3) in factor_yields.pdf
+% r_next = theta*rbar + (1-theta)*r_t + sigma*epsilon
+% Therefore a = theta*rbar and b = 1-theta.
+theta = 1 - b;
+if theta <= 0 || theta >= 1
+    error('theta=%.6f is outside (0,1). This sample does not give the assumed positive, stable persistence.', theta);
+end
+rbar = a / theta;
+halfLifeWeeks = log(0.5) / log(b);
+halfLifeYears = halfLifeWeeks * Delta;
+
+fprintf('Weekly observations of the 1-month Treasury rate (DGS1MO)\n');
+fprintf('Sample: %s to %s; %d observations; %d one-week pairs\n', ...
+    datestr(dates(1), 'yyyy-mm-dd'), datestr(dates(end), 'yyyy-mm-dd'), height(Weekly), nPairs);
+fprintf('Delta = 1/52 year. Rates below are annualized decimals unless shown as percent.\n');
+fprintf('\nr_next = %.8f + %.8f * r_t + residual\n', a, b);
+fprintf('a = %.8f (standard error %.8f)\n', a, standardErrors(1));
+fprintf('b = %.8f (standard error %.8f)\n', b, standardErrors(2));
+fprintf('theta = 1-b = %.8f per week\n', theta);
+fprintf('rbar = a/theta = %.8f = %.4f%%\n', rbar, 100*rbar);
+fprintf('sigma = %.8f; sigma squared = %.10f\n', sigma, sigma2);
+fprintf('Half of a gap from rbar disappears in %.1f weeks (%.2f years), on average in this model.\n', ...
+    halfLifeWeeks, halfLifeYears);
+fprintf('\nLambda is not estimated in this step. Equations (4)-(5) set up pricing; (6)-(7) come next.\n');
+
+%% 4. Save enough detail to follow the calculation
+Estimates = table(a, b, sigma2, sigma, theta, rbar, Delta, nPairs, halfLifeWeeks, halfLifeYears);
+Regression = table(pairStart, pairEnd, rt, rNext, fitted, residual);
+writetable(Estimates, fullfile(outputDir, 'weekly_estimates.csv'));
+writetimetable(Weekly, fullfile(outputDir, 'weekly_rates.csv'));
+writetable(Regression, fullfile(outputDir, 'weekly_regression.csv'));
+
+%% 5. Compare the rates and look at the regression errors
+figure('Name', 'Weekly Vasicek: 1-month Treasury rate');
+plot(dates, 100*r, 'LineWidth', 1.1); hold on;
+yline(100*rbar, '--', 'Estimated long-run rate');
+grid on; ylabel('Annualized rate (%)');
+title('1-month Treasury rate, observed weekly');
+
+figure('Name', 'Weekly Vasicek: regression checks');
+subplot(2,2,1);
+plot(pairEnd, 100*rNext, pairEnd, 100*fitted, '--'); grid on;
+ylabel('Annualized rate (%)'); title('Next week: observed and fitted');
+legend('Observed', 'Fitted', 'Location', 'best');
+subplot(2,2,2);
+plot(pairEnd, 100*residual); grid on; yline(0, ':');
+ylabel('Error (percentage points)'); title('Errors over time');
+subplot(2,2,3);
+histogram(residual/sigma, 35, 'Normalization', 'pdf'); hold on;
+z = linspace(-5,5,200);
+plot(z, exp(-z.^2/2)/sqrt(2*pi), 'LineWidth', 1.5); grid on;
+xlabel('Error divided by sigma'); title('Errors compared with a normal curve');
+subplot(2,2,4);
+normalScores = sqrt(2) * erfinv(2*((1:nPairs)'-0.5)/nPairs - 1);
+plot(normalScores, sort(residual/sigma), '.'); hold on;
+plot(normalScores, normalScores, '--'); grid on;
+xlabel('Normal distribution'); ylabel('Observed errors / sigma');
+title('Points near the line suggest a normal shape');

@@ -38,3 +38,18 @@ SHA-256 is a file fingerprint: it lets you check that a copy is identical to thi
 ```text
 dfaad994aeaf232bcc3204aec4b30c0f0bbb4db410f8985d55c15390a73ff2bd
 ```
+
+## 1-month rates for the weekly exercise
+
+[`raw/DGS1MO.csv`](raw/DGS1MO.csv) was downloaded unchanged from FRED on November 30, 2026. It contains daily 1-month Treasury yields, quoted on an investment basis in percent, from July 31, 2001 through November 6, 2026. The end date matches the saved GSW file for later pricing work.
+
+- [Series and source notes](https://fred.stlouisfed.org/series/DGS1MO)
+- [Exact download](https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS1MO&cosd=2001-01-01&coed=2026-11-06)
+
+The weekly script uses Friday's value, or the last earlier value in the same week on holidays. It keeps the source date. It uses the quoted rate divided by 100 as a short-rate proxy; no conversion to an exact one-week zero-coupon rate is made. This is a different input from the monthly 3-month bill file `TB3MS.csv`.
+
+SHA-256:
+
+```text
+ce1f9aa3ce5b81e97cfffc28491d783c93e524820ace597c07d9b72590ed9e8b
+```

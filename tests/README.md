@@ -2,6 +2,17 @@
 
 All checks passed on November 17, 2026, using MATLAB R2026a Update 5 (26.1.0.3346908).
 
+The weekly 1-month-rate exercise has its own shorter check:
+
+```matlab
+addpath('tests');
+checkWeeklyVasicek;
+```
+
+It checks weekly dates, holiday source dates, the regression direction, the mapping to equation (3), residual variance, the saved estimates, and the half-life. It also saves the two charts. It does not estimate `lambda` or test bond-price recursions. See the [weekly guide](../atelier/03-vasicek-model/WEEKLY_EXERCISE.md).
+
+These weekly checks passed on November 30, 2026 in MATLAB R2026a Update 5. The fitted sample contains 1,319 weekly observations and 1,318 one-week regression pairs. The residual charts show more extreme errors than a normal distribution would predict; normality is an assumption, not a passed test.
+
 ## Run the checks yourself
 
 In MATLAB, open the repo folder and run:
