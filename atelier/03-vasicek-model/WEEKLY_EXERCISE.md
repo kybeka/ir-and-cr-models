@@ -65,7 +65,7 @@ The charts compare actual and fitted rates and show the residuals. With this sam
 
 ## What comes later
 
-Equations (4)-(5) introduce bond pricing and the market price of risk, `lambda`. They do not provide a separate regression that identifies `lambda` from the short-rate series alone. We have **not estimated lambda in this step**. The board's next step fits it using bond prices, after implementing the recursions in equations (6)-(7).
+Equations (4)-(5) introduce bond pricing and the market price of risk, `lambda`. They do not provide a separate regression that identifies `lambda` from the short-rate series alone. We have **not estimated lambda in step 1**. Continue with [step 2: weekly bond pricing](WEEKLY_PRICING.md), which fits it using bond prices and equations (6)-(7).
 
 In those recursions, `n` counts **weeks remaining until maturity**, while `t` labels the observation week. A 10-year bond uses `n = 520` and `n * Delta = 10` years.
 

@@ -13,6 +13,8 @@ It checks weekly dates, holiday source dates, the regression direction, the mapp
 
 These weekly checks passed on November 30, 2026 in MATLAB R2026a Update 5. The fitted sample contains 1,319 weekly observations and 1,318 one-week regression pairs. The residual charts show more extreme errors than a normal distribution would predict; normality is an assumption, not a passed test.
 
+For [step 2](../atelier/03-vasicek-model/WEEKLY_PRICING.md), run `checkWeeklyBondPricing` from the same tests folder. It checks the weekly recursion against independent one-week, two-week, and deterministic prices; the source dates; price/yield conversions; and the lambda fit from several starting values. These checks also passed on November 30, 2026. The fitted weekly lambda is approximately `-0.068381`, using price errors as the objective.
+
 ## Run the checks yourself
 
 In MATLAB, open the repo folder and run:
