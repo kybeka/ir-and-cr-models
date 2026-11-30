@@ -77,6 +77,7 @@ The average curves line up quite closely, but that does not mean the model match
 Results are saved in `results/generated/vasicek-weekly-pricing/`:
 
 - `pricing_parameters.csv`: the step 1 parameters, fitted lambda, and price errors before and after fitting.
+- `parameter_units.csv`: weekly and annual reporting values side by side. The existing `pricing_parameters.csv` also includes these annual equivalents. See the [unit guide](WEEKLY_EXERCISE.md#annual-values-in-the-same-results-table) before comparing them with other estimates.
 - `pricing_errors.csv`: price and yield errors for each maturity. Bias here is **model minus reference**; positive yield bias means the model yield is too high.
 - `latest_curve.csv`: prices and yields for the last matched week.
 - `pricing_history.csv`: every matched date and maturity, with both reference and model values. Yields in this file are annualized decimals.

@@ -81,16 +81,33 @@ Fit = table(tau',nWeeks',sqrt(mean(priceError.^2,1))', ...
     'VariableNames',{'Years','Weeks','PriceRMSE_per1','YieldRMSE_bp','YieldBias_bp'});
 PricingParameters = table(theta,rbar,sigma,Delta,lambda,numel(rPricing),fittedMSE,priceMSE(0), ...
     'VariableNames',{'theta','rbar','sigma','Delta','lambda','WeeksUsed','PriceMSE','PriceMSE_lambda0'});
+% Keep the annual reporting values beside the original weekly parameters.
+% lambda/sqrt(Delta) is the usual time-scale conversion, not a new calibration
+% of a continuous-time pricing model. The fitted weekly lambda stays unchanged.
+lambdaYearApprox = lambda/sqrt(Delta);
+PricingParameters.rbar_pct = 100*rbar;
+PricingParameters.theta_year_approx = thetaYearApprox;
+PricingParameters.sigma_year_approx = sigmaYearApprox;
+PricingParameters.kappa_year_exact = kappaYearExact;
+PricingParameters.sigma_year_OU = sigmaYearOU;
+PricingParameters.theta_one_year = thetaOneYear;
+PricingParameters.sigma_one_year = sigmaOneYear;
+PricingParameters.lambda_year_approx = lambdaYearApprox;
+AnnualComparison = [AnnualComparison; table("lambda",lambda,lambdaYearApprox, ...
+    "Weekly risk parameter / sqrt(Delta); reporting only", ...
+    'VariableNames',AnnualComparison.Properties.VariableNames)];
 Latest = table(tau',nWeeks',pData(end,:)',pHat(end,:)',100*yData(end,:)',100*yHat(end,:)', ...
     'VariableNames',{'Years','Weeks','GSWPrice_per1','ModelPrice_per1','GSWYield_pct','ModelYield_pct'});
 fprintf('\nSTEP 2: weekly bond pricing and lambda fit\n');
 fprintf('%d matched weeks, %s to %s; maturities 1 to 10 years.\n',numel(rPricing), ...
     datestr(pricingDates(1),'yyyy-mm-dd'),datestr(pricingDates(end),'yyyy-mm-dd'));
 fprintf('lambda = %.8f (weekly convention)\n',lambda);
+disp(AnnualComparison);
 fprintf('Price MSE: %.8g before fitting -> %.8g after fitting\n',priceMSE(0),fittedMSE);
 fprintf('Prices are per $1 at maturity. Reference prices come from GSW yields, not individual bond quotes.\n');
 disp(Fit); disp(Latest);
 writetable(PricingParameters,fullfile(outputDir,'pricing_parameters.csv'));
+writetable(AnnualComparison,fullfile(outputDir,'parameter_units.csv'));
 writetable(Fit,fullfile(outputDir,'pricing_errors.csv'));
 writetable(Latest,fullfile(outputDir,'latest_curve.csv'));
 % Flatten the week-by-maturity matrices into a CSV with one row per bond/date.

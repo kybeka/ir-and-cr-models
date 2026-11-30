@@ -17,6 +17,11 @@ evalin('base', "assert(norm(X'*residual)<1e-10);");
 % Check the degrees-of-freedom correction and the half-life calculation.
 evalin('base', "assert(abs(sigma2-sum(residual.^2)/(nPairs-2))<1e-15);");
 evalin('base', "assert(abs(b^halfLifeWeeks-0.5)<1e-12);");
+% Annual equivalents must recover the original weekly dynamics.
+evalin('base', "assert(abs(exp(-kappaYearExact*Delta)-b)<1e-12);");
+evalin('base', "assert(abs(sigmaYearOU^2*(1-b^2)/(2*kappaYearExact)-sigma2)<1e-15);");
+evalin('base', "assert(abs(thetaOneYear-(1-b^52))<1e-12);");
+evalin('base', "assert(abs(sigmaOneYear^2-sigma2*sum(b.^(2*(0:51))))<1e-15);");
 evalin('base', "saved = readtable(fullfile(outputDir,'weekly_estimates.csv')); assert(abs(saved.theta-theta)<1e-12);");
 % Save the charts for inspection even though the test closes the windows.
 outputDir = evalin('base', 'outputDir');

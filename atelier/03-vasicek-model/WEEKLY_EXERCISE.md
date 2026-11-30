@@ -67,6 +67,28 @@ Our `sigma = 0.00135057` means a weekly shock size of **0.1351 percentage points
 
 When comparing estimates with another group, first match the rate series, date range, weekly sampling rule, percent-versus-decimal units, and whether sigma is weekly or annualized. Changes to those choices can change the results. Standard errors printed by this regression also assume independent errors with constant variance.
 
+### Annual values in the same results table
+
+The existing `weekly_estimates.csv` now includes annual equivalents beside the weekly estimates. `parameter_units.csv` gives the short, side-by-side version displayed in MATLAB. Step 2 includes the same columns in `pricing_parameters.csv`, with lambda added to its `parameter_units.csv`.
+
+| Parameter | Weekly model | Simple annual equivalent |
+| --- | ---: | ---: |
+| `rbar` | 0.018457 = 1.8457% | **1.8457%**, unchanged |
+| `theta` | 0.002504 per week | **0.130210 per year**, using `theta/Delta` |
+| `sigma` | 0.001351 per square-root week | **0.009739 per square-root year**, using `sigma/sqrt(Delta)` |
+| `lambda` (step 2) | -0.068381 | **-0.493099**, using `lambda/sqrt(Delta)` for comparison only |
+
+The weekly sigma describes a one-step shock, so its value is in annualized rate decimals for a weekly interval. The square-root wording above describes how we rescale that shock to a yearly time unit. The annualized sigma of `0.009739` is about **0.974 percentage points**, or **97.4 basis points**, per square-root year.
+
+The rates `r_t`, fitted rates (`rhat`), and `rbar` were already annualized. Do not multiply these rate levels by 52. Theta is an adjustment speed, not an interest rate.
+
+Two related conversions are also saved, with separate names:
+
+- **Exact continuous-time equivalents:** `kappa_year_exact = -log(b)/Delta = 0.130374` and `sigma_year_OU = sigma*sqrt(2*kappa/(1-b²)) = 0.009751`. These reproduce the fitted weekly rate transition; they do not refit the pricing model.
+- **A full one-year step:** `theta_one_year = 1-b^52 = 0.122233` is the fraction of a gap closed over 52 weeks. `sigma_one_year = 0.009149` is the conditional standard deviation of the rate 52 weeks ahead, allowing for mean reversion. These are different from annualized model coefficients.
+
+The model still runs on the original weekly parameters. The annual columns are for reading and comparison; they are not fed into the weekly recursion.
+
 The fitted model takes about 276.5 weeks, or 5.32 years, to remove half of a gap from `rbar`, on average. This is a sample estimate, not a forecast. The usual regression standard error for `theta` is about `0.002020`, which is large relative to the estimate. Be cautious about treating the estimated long-run rate as a precise number: it divides by a small estimated `theta`.
 
 The charts compare actual and fitted rates and show the residuals. With this sample, the residual plot has large spikes and the normal-distribution plot bends sharply away from the line at both ends. There are more extreme errors than the normal assumption would suggest. The fitted values are one-step fits within the estimation sample, not a test of forecasts on new data.
@@ -84,6 +106,7 @@ The old [VasicekCalibration.m](VasicekCalibration.m) is a different exercise: mo
 Files go into `results/generated/vasicek-weekly/`:
 
 - `weekly_estimates.csv`: the fitted parameters.
+- `parameter_units.csv`: weekly and annual values side by side, with conversion notes.
 - `weekly_rates.csv`: the weekly rates and their source dates.
 - `weekly_regression.csv`: each week's input, next week's rate, fitted rate, and residual.
 

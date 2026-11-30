@@ -77,6 +77,23 @@ rbar = a / theta;              % long-run rate; sensitive to errors when theta i
 halfLifeWeeks = log(0.5) / log(b);
 halfLifeYears = halfLifeWeeks * Delta;
 
+% These are reporting conversions only. Keep theta and sigma in weekly units
+% for the bond recursion. rbar is already an annualized rate and stays unchanged.
+thetaYearApprox = theta/Delta;
+sigmaYearApprox = sigma/sqrt(Delta);
+% Exact continuous-time Vasicek parameters that reproduce the weekly AR(1).
+kappaYearExact = -log(b)/Delta;
+sigmaYearOU = sigma*sqrt(2*kappaYearExact/(1-b^2));
+% A full year's change is different from a per-year model coefficient.
+% These describe the rate 52 steps ahead, conditional on today's rate.
+bOneYear = b^(1/Delta);
+thetaOneYear = 1-bOneYear;
+sigmaOneYear = sigma*sqrt((1-bOneYear^2)/(1-b^2));
+AnnualComparison = table(["rbar";"theta";"sigma"], ...
+    [rbar;theta;sigma],[rbar;thetaYearApprox;sigmaYearApprox], ...
+    ["Annual rate; unchanged";"Weekly speed / Delta (approx.)";"Weekly shock / sqrt(Delta)"], ...
+    'VariableNames',{'Parameter','WeeklyModelValue','AnnualValue','Conversion'});
+
 fprintf('Weekly observations of the 1-month Treasury rate (DGS1MO)\n');
 fprintf('Sample: %s to %s; %d observations; %d one-week pairs\n', ...
     datestr(dates(1), 'yyyy-mm-dd'), datestr(dates(end), 'yyyy-mm-dd'), height(Weekly), nPairs);
@@ -90,11 +107,25 @@ fprintf('sigma = %.8f; sigma squared = %.10f\n', sigma, sigma2);
 fprintf('Half of a gap from rbar disappears in %.1f weeks (%.2f years), on average in this model.\n', ...
     halfLifeWeeks, halfLifeYears);
 fprintf('\nLambda is not estimated in this step. Equations (4)-(5) set up pricing; (6)-(7) come next.\n');
+fprintf('\nWEEKLY AND ANNUAL UNITS (decimals, not percent)\n');
+disp(AnnualComparison);
+fprintf('rbar is %.4f%% under both headings; it was already an annual rate.\n',100*rbar);
+fprintf('Exact continuous-time equivalents: kappa = %.8f/year, sigma = %.8f/sqrt(year).\n',kappaYearExact,sigmaYearOU);
+fprintf('Over one whole year: fraction of gap closed = %.4f%%; conditional rate SD = %.8f.\n',100*thetaOneYear,sigmaOneYear);
 
 %% 4. Save enough detail to follow the calculation
 Estimates = table(a, b, sigma2, sigma, theta, rbar, Delta, nPairs, halfLifeWeeks, halfLifeYears);
+% Append to the existing estimates sheet instead of replacing the weekly values.
+Estimates.rbar_pct = 100*rbar;
+Estimates.theta_year_approx = thetaYearApprox;
+Estimates.sigma_year_approx = sigmaYearApprox;
+Estimates.kappa_year_exact = kappaYearExact;
+Estimates.sigma_year_OU = sigmaYearOU;
+Estimates.theta_one_year = thetaOneYear;
+Estimates.sigma_one_year = sigmaOneYear;
 Regression = table(pairStart, pairEnd, rt, rNext, fitted, residual);
 writetable(Estimates, fullfile(outputDir, 'weekly_estimates.csv'));
+writetable(AnnualComparison, fullfile(outputDir, 'parameter_units.csv'));
 writetimetable(Weekly, fullfile(outputDir, 'weekly_rates.csv'));
 writetable(Regression, fullfile(outputDir, 'weekly_regression.csv'));
 
