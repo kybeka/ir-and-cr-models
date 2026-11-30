@@ -15,7 +15,9 @@ These weekly checks passed on November 30, 2026 in MATLAB R2026a Update 5. The f
 
 The weekly and pricing checks were also rerun after adding annual reporting columns. The tests recover the original weekly persistence and variance from the exact annual coefficients, and check the 52-week gap reduction and accumulated shock variance. The weekly estimates and fitted lambda are unchanged.
 
-For the [two-tab dashboard](../atelier/03-vasicek-model/DASHBOARD.md), run `checkWeeklyVasicekDashboard`. It compares the Friday/price fit with the original script, checks the yield-fit option, changes dates and sampling through the real controls, selects maturities, saves both tabs, and checks invalid input handling. These checks passed on November 30, 2026 in MATLAB R2026a Update 5. The dashboard starts with yield fitting; the original pricing script still starts with price fitting.
+For the [dashboard](../atelier/03-vasicek-model/DASHBOARD.md), run `checkWeeklyVasicekDashboard`. It compares the Friday/price fit with the original script and recovers a known lambda from generated yields. It also checks independent estimation with no pricing file, missing weeks, readable units, pricing-error charts, individual-week curves, separate saved runs, source-file fingerprints, comparison reloads, and stale-input handling. The dashboard starts with yield fitting; the original pricing script still starts with price fitting.
+
+The expanded dashboard checks and all three weekly-model checks passed on November 30, 2026 in MATLAB R2026a Update 5. The new dashboard functions also passed MATLAB code analysis, and reopening the dashboard loaded the two saved comparison runs correctly.
 
 For [step 2](../atelier/03-vasicek-model/WEEKLY_PRICING.md), run `checkWeeklyBondPricing` from the same tests folder. It checks the weekly recursion against independent one-week, two-week, and deterministic prices; the source dates; price/yield conversions; and the lambda fit from several starting values. These checks also passed on November 30, 2026. The fitted weekly lambda is approximately `-0.068381`, using price errors as the objective.
 

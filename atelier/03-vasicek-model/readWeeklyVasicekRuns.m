@@ -1,0 +1,21 @@
+function runs = readWeeklyVasicekRuns(outputDir)
+% Rebuild the list from saved folders; no shared index can overwrite another run.
+files=dir(fullfile(outputDir,'*','summary.csv')); runs=table();
+for k=1:numel(files)
+    file=fullfile(files(k).folder,files(k).name);
+    options=detectImportOptions(file,'TextType','string');
+    dates={'From','To','PricingFrom','PricingTo'};
+    options=setvartype(options,[{'RunID','Label','SavedAt','Sampling','Objective','Maturities_years'},dates],'string');
+    item=readtable(file,options);
+    % Step 1-only runs have no pricing dates. Do not ask the CSV reader to
+    % guess a date format from columns that contain only missing values.
+    for name=dates
+        values=item.(name{1}); present=~ismissing(values) & strlength(values)>0 & values~="NaT";
+        parsed=NaT(height(item),1);
+        parsed(present)=datetime(values(present),'InputFormat','yyyy-MM-dd');
+        item.(name{1})=parsed;
+    end
+    runs=[runs;item]; %#ok<AGROW>
+end
+if ~isempty(runs), runs=sortrows(runs,'RunID','descend'); end
+end

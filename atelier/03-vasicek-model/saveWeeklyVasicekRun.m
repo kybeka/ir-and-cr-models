@@ -1,0 +1,77 @@
+function runDir = saveWeeklyVasicekRun(model,outputDir,runLabel)
+% Each save gets a new folder. Source days and file hashes make the fit traceable.
+if nargin<3 || strlength(strtrim(string(runLabel)))==0, runLabel="Untitled run"; end
+if ~isfolder(outputDir), mkdir(outputDir); end
+created=datetime('now','TimeZone','Europe/Zurich');
+stamp=string(created,'yyyyMMdd-HHmmss-SSS');
+[~,suffix]=fileparts(tempname(outputDir));
+runID=stamp+"-"+string(suffix);
+runDir=fullfile(outputDir,runID);
+staging=tempname(outputDir); mkdir(staging);
+cleanup=onCleanup(@() removeStaging(staging));
+s=model.Settings;
+lambda=NaN; rmse=NaN; pricingStart=NaT; pricingEnd=NaT; pricingWeeks=0;
+maturities=""; objective="Not fitted";
+if model.PricingComplete
+    lambda=model.lambda; rmse=model.YieldRMSE;
+    pricingStart=model.PricingDates(1); pricingEnd=model.PricingDates(end);
+    pricingWeeks=numel(model.PricingDates); maturities=strjoin(string(model.Maturities),',');
+    objective=string(s.Objective);
+end
+summary=table(runID,string(runLabel),string(created,'yyyy-MM-dd HH:mm:ss.SSS Z'), ...
+    model.Dates(1),model.Dates(end),numel(model.Residual),string(s.Sampling), ...
+    100*model.rbar,100*model.theta,1e4*model.sigma,model.HalfLifeYears, ...
+    model.PricingComplete,objective,maturities,pricingStart,pricingEnd,pricingWeeks,lambda,rmse, ...
+    'VariableNames',{'RunID','Label','SavedAt','From','To','Pairs','Sampling','LongRun_pct', ...
+    'GapClosed_pct_week','Shock_bp_week','HalfLife_years','PricingComplete','Objective', ...
+    'Maturities_years','PricingFrom','PricingTo','PricingWeeks','Lambda','YieldRMSE_bp'});
+writetable(summary,fullfile(staging,'summary.csv'));
+writetable(model.Parameters,fullfile(staging,'parameters.csv'));
+writetable(struct2table(s,'AsArray',true),fullfile(staging,'settings.csv'));
+weekly=table(model.Dates,model.SourceStartDates,model.SourceDates,cellfun(@numel,model.SourceRows), ...
+    model.Rates,'VariableNames',{'Week','FirstSourceDate','LastSourceDate','SourceDays','Rate_decimal'});
+writetable(weekly,fullfile(staging,'weekly_rates.csv'));
+regression=table(model.PairStart,model.PairDates,model.CurrentRate,model.NextRate,model.Fitted,model.Residual, ...
+    'VariableNames',{'FromWeek','ToWeek','CurrentRate_decimal','NextRate_decimal','Fitted_decimal','Residual_decimal'});
+writetable(regression,fullfile(staging,'regression.csv'));
+sourceWeeks=NaT(0,1); sourceDays=NaT(0,1); sourceRates=zeros(0,1);
+for k=1:numel(model.Dates)
+    rows=model.SourceRows{k};
+    sourceWeeks=[sourceWeeks;repmat(model.Dates(k),numel(rows),1)]; %#ok<AGROW>
+    sourceDays=[sourceDays;model.DailyData.Date(rows)]; %#ok<AGROW>
+    sourceRates=[sourceRates;model.DailyData.DGS1MO(rows)/100]; %#ok<AGROW>
+end
+writetable(table(sourceWeeks,sourceDays,sourceRates,'VariableNames',{'Week','SourceDate','Rate_decimal'}), ...
+    fullfile(staging,'source_days.csv'));
+files="DGS1MO.csv";
+if model.PricingComplete
+    files=[files;"feds200628.csv"];
+    writetable(model.Fit,fullfile(staging,'fit_by_maturity.csv'));
+    n=numel(model.PricingDates); m=numel(model.Maturities);
+    points=table(repmat(model.PricingDates,m,1),repelem(model.Maturities(:),n), ...
+        model.ObservedYields(:),model.ModelYields(:),model.ObservedPrices(:),model.ModelPrices(:), ...
+        model.YieldErrorsBP(:),'VariableNames',{'Week','Years','ReferenceYield_decimal','ModelYield_decimal', ...
+        'ReferencePrice','ModelPrice','Error_bp'});
+    writetable(points,fullfile(staging,'pricing_points.csv'));
+    writetable(table(model.LambdaGrid(:),model.LossGrid(:),'VariableNames',{'Lambda','MeanSquaredError'}), ...
+        fullfile(staging,'lambda_fit.csv'));
+end
+hashes=strings(size(files));
+for k=1:numel(files), hashes(k)=fileHash(fullfile(model.DataDir,files(k))); end
+writetable(table(files,hashes,'VariableNames',{'File','SHA256'}),fullfile(staging,'inputs.csv'));
+save(fullfile(staging,'model.mat'),'model');
+% Publish the folder only after all numerical results have been written.
+[ok,message]=movefile(staging,runDir); assert(ok,message);
+end
+
+function hash=fileHash(path)
+% MATLAB on this Mac has no Java runtime. Quote the filename for the shell.
+quoted="'"+replace(string(path),"'","'"+char(34)+"'"+char(34)+"'")+"'";
+[status,result]=system("/usr/bin/shasum -a 256 < "+quoted);
+hash=string(regexp(result,'(?m)^[0-9a-f]{64}(?=\s)','match','once'));
+assert(status==0 && strlength(hash)==64,'Cannot calculate the input file fingerprint.');
+end
+
+function removeStaging(path)
+if isfolder(path), rmdir(path,'s'); end
+end
