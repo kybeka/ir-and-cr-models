@@ -1,6 +1,6 @@
 # Weekly Vasicek dashboard
 
-One MATLAB window with **Estimation**, **Pricing**, **Calculations**, and **Saved runs** tabs.
+The tabs follow this order: **Calculations → Estimation → Pricing → Term premium → Saved runs**. The three project stages sit between the worked examples and the saved experiments.
 
 From the repo folder:
 
@@ -9,7 +9,7 @@ addpath('atelier/03-vasicek-model');
 WeeklyVasicekDashboard;
 ```
 
-You can also open `WeeklyVasicekDashboard.m` and press **Run**. It fits both steps when it opens. After that, you can run either step separately.
+You can also open `WeeklyVasicekDashboard.m` and press **Run**. It fits the first two steps and derives the term premium when it opens. After that, you can run either fitting step separately. The premium always comes from the current pricing fit.
 
 ## 1. Estimate rates
 
@@ -76,7 +76,7 @@ The numeric `model.lambda` and `lambda_fit.csv` retain the **full-sample referen
 
 ## Follow the calculations
 
-Open **Calculations**, then choose **Estimation** or **Pricing**. The equations are rendered directly in MATLAB. Beneath each one, the app substitutes values from the current fit and explains the result in plain language.
+Open **Calculations**, then choose **Estimation**, **Pricing**, or **Term premium**. The equations are rendered directly in MATLAB. Beneath each one, the app substitutes values from the current fit and explains the result in plain language.
 
 For estimation, choose an example week to follow the regression pair. The four blocks show the predicted rate and its error, theta from `1 - b`, rbar from `a / theta`, and sigma from the square root of the residual variance. The parameter estimates still use all the chosen sample's one-week pairs.
 
@@ -85,6 +85,39 @@ For pricing, choose a priced week and a fitted maturity. The four blocks show th
 Use **Recursion step (weeks)** to inspect an intermediate update of A and B. At step 1, both previous coefficients are zero. The price and yield blocks always use the final coefficients for the selected maturity; changing the inspected recursion step does not change that bond. Here `n` counts weeks to maturity, while the rolling-window length counts historical observations used to estimate lambda.
 
 The arithmetic uses annual rate decimals: 0.01 means 1%. Percentage and basis-point equivalents appear beside the results. Changing the fit updates these worked examples too; they are not hard-coded demonstrations.
+
+## 3. Extract the term premium
+
+Open **Term premium** after fitting pricing. This step does not estimate another parameter or download data. It splits the yields from step 2, using the same dates, maturities, rate estimates, and applied lambdas.
+
+Choose a **Premium definition**:
+
+- **Exact (handout):** run the bond recursion with lambda set to zero, keeping theta, rbar, and sigma unchanged. Subtract that rate component from the fitted model yield. Keeping sigma means we retain uncertainty about future short rates.
+- **Yield minus average expected rate:** average the model's expected short rates over the bond's life, then subtract that average from the model yield. This is the handout's simpler approximation.
+
+The two premiums differ by the **convexity gap**: the average expected rate minus the exact rate component. The formulas and an explanation are in the [step 3 walkthrough](WEEKLY_TERM_PREMIUM.md).
+
+Choose **One week** or **Sample average**, then a **Bond maturity**. The maturity selector controls the component table, history, and addition chart; the curves still show every fitted maturity.
+
+- **Model yield and rate components:** compare the model yield with the exact rate component and average expected rate.
+- **Term premium by maturity:** compare both premium definitions. The selected definition gets the thicker line.
+- **Premium over time:** follow both premiums for the chosen maturity. A flat line with constant lambda is a model restriction, not evidence that actual premiums are constant. Rolling lambda gives a changing premium using that week's fitted lambda, with gaps retained.
+- **Rate + premium + fit gap = GSW:** the addition chart shows the rate component, adds the selected premium to reach the model yield, and then adds the remaining gap to reach GSW. The bars use percentages; premium contributions add in percentage points.
+
+The table shows rates in percent and premiums, convexity, and fit gaps in basis points. The fit gap is **GSW minus model**, the opposite sign to the pricing error chart in the Pricing tab.
+
+**Do not call the whole GSW-minus-expected-rate difference a fitted term premium.** It also includes model misfit. Both definitions satisfy:
+
+```text
+model yield = selected rate component + selected premium
+GSW yield   = selected rate component + selected premium + fit gap
+```
+
+The premium can be positive or negative. In particular, setting lambda to zero removes the exact premium; the approximate premium can remain negative because it also contains the convexity difference. These are model-based estimates, not directly observed premiums or verified future returns.
+
+In **One week** view, press **Show this week's calculation**. The first tab opens the exact same week and maturity, showing the expected-rate average, zero-lambda recursion, extracted premiums, and the check against GSW. In Sample average view the button is disabled because the average is not an individual weekly observation.
+
+Changing pricing inputs clears the old premium until pricing is refitted. Step 1 remains usable without GSW data, but no premium is displayed without a valid pricing fit.
 
 ## Save and compare experiments
 
@@ -107,6 +140,8 @@ Each folder contains:
 - `estimation.png`: the estimation tab.
 
 A run with pricing also contains `fit_by_maturity.csv`, `pricing_points.csv`, `lambda_fit.csv`, and `pricing.png`. Pricing points include the reference and model yields, implied prices, errors, and applied lambda for every priced week and maturity. Rolling runs also save `rolling_lambda.csv` and `lambda-history.png`.
+
+The same save includes the third part: `term_premium_summary.csv` (sample means), `term_premium_latest.csv` (last priced week), and `term_premium_history.csv` (every priced week and maturity). Summary rates use percent and premiums use basis points; history columns ending in `_decimal` use annual rate decimals. `term-premium.png` and `term_premium_view.csv` record the selected definition, view, week, and maturity. Older saved runs remain readable; they do not gain premium files retroactively.
 
 The currently selected calculation example is saved as `calculation.png` and `calculation_example.mat` when it is available. Screenshots reflect the views selected when you save.
 
@@ -139,6 +174,9 @@ rollingModel = priceWeeklyVasicek('data/raw', estimate, settings);
 addpath('tests');
 checkWeeklyVasicekDashboard;
 checkWeeklyVasicekRolling;
+checkWeeklyVasicekPremiumDashboard;
 ```
 
 The checks compare the price fit with the existing script, recover known lambdas from generated yields, test missing pricing data and calendar gaps, and exercise the real controls. They check that a full-length rolling window reproduces the single fit under both objectives, and that changing future yields cannot affect an earlier lambda window. They also verify the formula arithmetic against the model's prices, displayed units, weekly errors, individual-week curves, separate saves, saved data, input fingerprints, and stale-input handling.
+
+The premium checks compare each vector-lambda result with a direct bond recursion, verify both identities and the treatment of fit gaps, and exercise definitions, averaging, rolling updates, formula links, tab order, and exported data. The older `checkWeeklyTermPremium` also checks the rate component against an independent Gaussian mean-and-variance calculation and tests one-week bonds, zero lambda, and zero sigma.

@@ -1,9 +1,9 @@
 function ui = WeeklyVasicekDashboard(dataDir,outputDir)
-% Two separate stages, with saved experiments that can be compared later.
+% Three project stages, with worked calculations first and saved runs last.
 root=fileparts(fileparts(fileparts(mfilename('fullpath'))));
 if nargin<1, dataDir=fullfile(root,'data','raw'); end
 if nargin<2, outputDir=fullfile(root,'results','generated','vasicek-dashboard','runs'); end
-fig=uifigure('Name','Weekly Vasicek | Estimation and Pricing','Position',[60 50 1400 900]);
+fig=uifigure('Name','Weekly Vasicek | Estimation, Pricing and Term Premium','Position',[60 50 1400 900]);
 rootLayout=uigridlayout(fig,[3 1]); rootLayout.RowHeight={125,40,'1x'};
 controls=uigridlayout(rootLayout,[3 8]);
 controls.RowHeight={22,30,30}; controls.ColumnWidth={145,155,140,140,155,155,140,'1x'};
@@ -26,8 +26,9 @@ labelAt(controls,'Run name',3,6);
 runName=uieditfield(controls,'text','Value','My experiment'); runName.Layout.Row=3; runName.Layout.Column=[7 8];
 status=uilabel(rootLayout,'Text','Estimating the weekly rate...','WordWrap','on');
 tabs=uitabgroup(rootLayout);
-estTab=uitab(tabs,'Title','Estimation'); priceTab=uitab(tabs,'Title','Pricing');
-calcTab=uitab(tabs,'Title','Calculations'); compareTab=uitab(tabs,'Title','Saved runs');
+calcTab=uitab(tabs,'Title','Calculations'); estTab=uitab(tabs,'Title','Estimation');
+priceTab=uitab(tabs,'Title','Pricing'); premiumTab=uitab(tabs,'Title','Term premium'); compareTab=uitab(tabs,'Title','Saved runs');
+premiumUI=weeklyVasicekPremiumPanel(premiumTab,@showPremiumCalculation);
 
 %% Estimation: useful units first, followed by the exact values used in the equations.
 eg=uigridlayout(estTab,[2 3]); eg.ColumnWidth={350,'1x','1x'}; eg.RowHeight={'1x','1x'};
@@ -83,7 +84,7 @@ calculationControls=uigridlayout(calculationLayout,[2 4]); calculationControls.P
 calculationControls.ColumnWidth={'1x',210,150,170};
 labelAt(calculationControls,'Calculation',1,1); labelAt(calculationControls,'Example week',1,2);
 labelAt(calculationControls,'Bond maturity',1,3); labelAt(calculationControls,'Recursion step (weeks)',1,4);
-calcStage=uidropdown(calculationControls,'Items',{'Estimation','Pricing'},'ValueChangedFcn',@calculationStageChanged);
+calcStage=uidropdown(calculationControls,'Items',{'Estimation','Pricing','Term premium'},'ValueChangedFcn',@calculationStageChanged);
 calcStage.Layout.Row=2; calcStage.Layout.Column=1;
 calcWeek=uidropdown(calculationControls,'Items',{'Fit rates first'},'ValueChangedFcn',@drawCalculation);
 calcWeek.Layout.Row=2; calcWeek.Layout.Column=2;
@@ -128,6 +129,7 @@ ui=struct('Figure',fig,'Tabs',tabs,'From',from,'To',to,'Sampling',sampling,'Obje
     'Maturities',matList,'HistoryChoice',historyChoice,'CurveView',curveView,'CurveWeek',curveWeek, ...
     'Status',status,'ReadableParameters',readable,'PricingSummary',pricingSummary,'ErrorAxes',errorAx, ...
     'CurveAxes',curveAx,'RunName',runName,'RunsTable',runsTable,'CompareA',compareA,'CompareB',compareB,'CompareNote',compareNote, ...
+    'EstimationTab',estTab,'PricingTab',priceTab,'PremiumTab',premiumTab,'Premium',premiumUI, ...
     'ComparisonTab',compareTab,'CalculationTab',calcTab,'CalculationStage',calcStage,'CalculationWeek',calcWeek, ...
     'CalculationMaturity',calcMaturity,'CalculationStep',calcStep,'CalculationContext',calcContext, ...
     'RollingLambda',rollingCheck,'WindowWeeks',windowWeeks,'LambdaChoice',lambdaChoice,'LambdaTabs',lambdaTabs, ...
@@ -144,6 +146,7 @@ refreshRuns([],[]); refit([],[]);
     function markDirty(~,~)
         dirty=true; status.Text='Dates or sampling changed. Press 1. Estimate rates, then 2. Fit pricing.';
         calcContext.Text='Inputs changed. Estimate rates again to update these calculations.';
+        premiumUI.Clear('Dates or sampling changed. Estimate rates and fit pricing again to update the premium.');
         saveButton.Enable='off'; priceButton.Enable='off';
     end
 
@@ -199,6 +202,7 @@ refreshRuns([],[]); refit([],[]);
 
     function clearPricing(message)
         pricingSummary.Text=message; fitTable.Data={};
+        premiumUI.Clear(message);
         for ax={lossAx,lambdaTimeAx,curveAx,historyAx,errorAx}, cla(ax{1}); title(ax{1},'Fit pricing to show results'); end
         curveWeek.Items={'No pricing fit'}; curveWeek.Enable='off'; historyChoice.Enable='off';
     end
@@ -228,8 +232,8 @@ refreshRuns([],[]); refit([],[]);
             if ismember(previous,historyChoice.Items), historyChoice.Value=previous; else, historyChoice.Value=historyChoice.Items{end}; end
             historyChoice.Enable='on';
             curveWeek.Items=cellstr(string(model.PricingDates,'yyyy-MM-dd')); curveWeek.Value=curveWeek.Items{end};
-            drawCurve([],[]); drawHistory([],[]); calculationStageChanged([],[]); fig.UserData=model;
-            status.Text=sprintf('Both steps ready | pricing: %s to %s | %s | fitted to this sample, not future-data forecasts.', ...
+            drawCurve([],[]); drawHistory([],[]); premiumUI.Update(model); calculationStageChanged([],[]); fig.UserData=model;
+            status.Text=sprintf('All three parts ready | pricing: %s to %s | %s | historical fits.', ...
                 string(model.PricingDates(1),'dd-MMM-yyyy'),string(model.PricingDates(end),'dd-MMM-yyyy'),model.Settings.Sampling);
         catch err
             model=estimate; model.Settings=readSettings(); model.PricingMessage=['Pricing unavailable: ',err.message];
@@ -281,7 +285,8 @@ refreshRuns([],[]); refit([],[]);
             calcWeek.Items=cellstr(string(model.PricingDates,'yyyy-MM-dd')); calcWeek.Enable='on';
             previous=calcMaturity.Value; calcMaturity.Items=cellstr(compose('%dY',model.Maturities));
             if ismember(previous,calcMaturity.Items), calcMaturity.Value=previous; else, calcMaturity.Value=calcMaturity.Items{end}; end
-            calcMaturity.Enable='on'; calcStep.Enable='on';
+            calcMaturity.Enable='on';
+            if strcmp(calcStage.Value,'Pricing'), calcStep.Enable='on'; else, calcStep.Enable='off'; end
         else
             calcWeek.Items={'Fit pricing first'}; calcWeek.Enable='off'; calcMaturity.Enable='off'; calcStep.Enable='off';
         end
@@ -290,8 +295,8 @@ refreshRuns([],[]); refit([],[]);
 
     function drawCalculation(~,~)
         if isempty(model) || dirty, return; end
-        if strcmp(calcStage.Value,'Pricing') && ~model.PricingComplete
-            calcContext.Text='Step 1 is available. Fit pricing to see equations (4)-(7) with numbers.';
+        if ~strcmp(calcStage.Value,'Estimation') && ~model.PricingComplete
+            calcContext.Text='Step 1 is available. Fit pricing to see the pricing and term-premium calculations.';
             calcTab.UserData=[];
             for exampleBlock=1:4
                 blockTitles(exampleBlock).Text=''; blockValues(exampleBlock).Text=''; blockNotes(exampleBlock).Text='';
@@ -317,6 +322,12 @@ refreshRuns([],[]); refit([],[]);
                 if mathSlot<=numel(item.Formula), blockMath(exampleBlock,mathSlot).Text=item.Formula{mathSlot}; end
             end
         end
+    end
+
+    function showPremiumCalculation(week,maturity)
+        calcStage.Value='Term premium'; calculationStageChanged([],[]);
+        calcWeek.Value=week; calcMaturity.Value=maturity; drawCalculation([],[]);
+        tabs.SelectedTab=calcTab;
     end
 
     function drawCurve(~,~)
@@ -365,6 +376,9 @@ refreshRuns([],[]); refit([],[]);
                 if model.Settings.RollingLambda
                     lambdaTabs.SelectedTab=lambdaTimeTab; drawnow; exportapp(fig,fullfile(runDir,'lambda-history.png'));
                 end
+                tabs.SelectedTab=premiumTab; drawnow; exportapp(fig,fullfile(runDir,'term-premium.png'));
+                selectedPremium=premiumUI.Selection();
+                writetable(struct2table(selectedPremium),fullfile(runDir,'term_premium_view.csv'));
             end
             if ~isempty(calcTab.UserData)
                 tabs.SelectedTab=calcTab; drawnow; exportapp(fig,fullfile(runDir,'calculation.png'));

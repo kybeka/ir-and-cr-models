@@ -30,6 +30,7 @@ assert(~e.PricingComplete && e.theta==m.theta && e.rbar==m.rbar && e.sigma==m.si
 shortUI=WeeklyVasicekDashboard(scratch,fullfile(scratch,'runs'));
 shortCleanup=onCleanup(@() delete(shortUI.Figure));
 assert(~shortUI.Figure.UserData.PricingComplete);
+assert(isempty(shortUI.PremiumTab.UserData),'A premium was shown without pricing data.');
 assert(contains(shortUI.Status.Text,'Step 1 is ready'));
 shortUI.Save([],[]); assert(~contains(shortUI.Status.Text,'Save did not finish'),shortUI.Status.Text);
 step1Folder=getappdata(shortUI.Figure,'LastSavedRun');

@@ -25,7 +25,7 @@ if strcmp(stage,'Estimation')
     example.Context=sprintf('Equation (3) | example pair: %s to %s | rates in the arithmetic are decimals (0.01 = 1%%).', ...
         string(model.PairStart(index),'dd-MMM-yyyy'),string(model.PairDates(index),'dd-MMM-yyyy'));
     example.Numbers=struct('SSE',sse,'N',N,'PredictedRate',model.Fitted(index),'Residual',model.Residual(index));
-else
+elseif strcmp(stage,'Pricing')
     assert(model.PricingComplete,'Fit pricing before opening its calculation.');
     j=find(model.Maturities==years,1); assert(~isempty(j),'Choose a fitted maturity.');
     n=round(years/model.Delta); k=min(n,recursionStep);
@@ -70,6 +70,46 @@ else
         string(model.PricingDates(index),'dd-MMM-yyyy'),years,n,lambda);
     example.Numbers=struct('A',A(end),'B',B(end),'LogPrice',logPrice,'Price',price,'Yield',yield, ...
         'RecursionA',A(k+1),'RecursionB',B(k+1),'PreviousA',previousA,'Drift',drift,'Variance',variance,'Risk',risk);
+else
+    assert(strcmp(stage,'Term premium'),'Unknown calculation stage.');
+    assert(model.PricingComplete,'Fit pricing before extracting the term premium.');
+    j=find(model.Maturities==years,1); assert(~isempty(j),'Choose a fitted maturity.');
+    p=model.TermPremium; n=round(years/model.Delta); r=model.PricingRate(index);
+    lambda=model.AppliedLambda(index);
+    [alpha,beta]=weeklyVasicekCoefficients(model.theta,model.rbar,model.sigma,0,model.Delta,n);
+    expected=p.averageRate(index,j); rate=p.exactRate(index,j); premium=p.exactPremium(index,j);
+    approx=p.approxPremium(index,j); convexity=p.convexity(index,j);
+    fitted=p.modelYield(index,j); reference=p.referenceYield(index,j); gap=p.referenceGap(index,j);
+    blocks(1).Title='1. Average the expected short rates';
+    blocks(1).Formula={'$E_P[r_{t+i}]=\bar r+(r_t-\bar r)(1-\theta)^i$'; ...
+        '$\widehat q_t(n)=\bar r+(r_t-\bar r)\frac{1-(1-\theta)^n}{n\theta}$'};
+    blocks(1).Values=sprintf('Today: %.4f%% | long-run rate: %.4f%%\nAverage weeks 0 to %d\nExpected-rate average = %.8f = %.4f%%', ...
+        100*r,100*model.rbar,n-1,expected,100*expected);
+    blocks(1).Note='Use the real-world rate dynamics estimated in step 1. Start with today''s known rate. The result is already annualized.';
+    blocks(2).Title='2. Remove risk pricing, keep rate uncertainty';
+    blocks(2).Formula={'$q_t(n)=-\frac{\log E_P[\exp(-\Delta\sum_{i=0}^{n-1}r_{t+i})]}{n\Delta}$'; ...
+        '$q_t(n)=-\frac{\alpha_n+\beta_n r_t}{n\Delta}$'};
+    blocks(2).Values=sprintf('Set lambda = 0; keep the same sigma.\n- (%.8g + %.8g x %.8g) / %g\nExact rate part = %.4f%%', ...
+        alpha(end),beta(end),r,years,100*rate);
+    blocks(2).Note='Alpha and beta come from the same weekly recursion with lambda zero. This averages discounted prices before taking the log.';
+    blocks(3).Title='3. Extract the term premium';
+    blocks(3).Formula={'$TP_t(n)=y_t^{\mathrm{model}}(n)-q_t(n)$'; ...
+        '$TP_t(n)=\frac{\sigma\lambda_t}{n\Delta}\sum_{k=1}^{n-1} B_k$'; ...
+        '$\widehat{TP}_t(n)=y_t^{\mathrm{model}}(n)-\widehat q_t(n)$'};
+    blocks(3).Values=sprintf('Exact: %.4f%% - %.4f%% = %.2f bp\nApproximate: %.2f bp\nConvexity gap: %.2f bp', ...
+        100*fitted,100*rate,1e4*premium,1e4*approx,1e4*convexity);
+    blocks(3).Note='Convexity = expected-rate average minus exact rate part. Approximate premium = exact premium minus this gap. No sign is forced.';
+    blocks(4).Title='4. Keep the remaining fit error separate';
+    blocks(4).Formula={'$y_t^{\mathrm{GSW}}=q_t+TP_t+g_t$'; ...
+        '$g_t=y_t^{\mathrm{GSW}}-y_t^{\mathrm{model}}$'};
+    blocks(4).Values=sprintf('%.4f%% + (%.2f bp) + (%+.2f bp) = %.4f%%\nModel yield: %.4f%% | GSW: %.4f%%\nIdentity error: %.6f bp', ...
+        100*rate,1e4*premium,1e4*gap,100*reference,100*fitted,100*reference,1e4*abs(p.identityError(index,j)));
+    blocks(4).Note='100 bp equals one percentage point. The GSW-minus-model gap is a pricing error, not an extra term premium.';
+    example.Context=sprintf('Section 2.2.2 | %s | %g-year bond (%d weeks) | applied lambda = %.6f | same fit as Pricing.', ...
+        string(model.PricingDates(index),'dd-MMM-yyyy'),years,n,lambda);
+    example.Numbers=struct('AverageExpectedRate',expected,'ExactRate',rate,'ExactPremium',premium, ...
+        'ApproxPremium',approx,'Convexity',convexity,'ModelYield',fitted,'ReferenceYield',reference, ...
+        'ReferenceGap',gap,'IdentityError',p.identityError(index,j));
 end
 example.Blocks=blocks;
 end

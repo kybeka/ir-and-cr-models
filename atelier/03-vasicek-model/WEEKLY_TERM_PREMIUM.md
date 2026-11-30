@@ -2,6 +2,8 @@
 
 This follows section 2.2.2 of the handout. We use the fitted weekly model to split its yields into a rate component and a term premium, using both definitions given there.
 
+For the interactive version, open the [dashboard](DASHBOARD.md) and choose **Term premium**. It uses your current pricing fit, supports single or rolling lambda, and links a selected observation to the worked calculations in the first tab. Named saves include the component tables and charts.
+
 From the repo folder in MATLAB:
 
 ```matlab
@@ -48,6 +50,8 @@ approximate premium = exact premium - convexity adjustment
 
 ## Results with our fitted model
 
+The numbers in this section are from the standalone script's original **price-error fit**. The dashboard defaults to **yield errors**, so its fitted lambda and premiums differ. The dashboard always uses the fit selected in Pricing; it does not substitute the values in this table.
+
 | Maturity | Exact premium | Approximate premium |
 | --- | ---: | ---: |
 | 1 year | 22.60 bp | 22.46 bp |
@@ -79,6 +83,8 @@ exact premium = sigma*lambda/(n*Delta) * sum(B_k), k=1,...,n-1
 There is no `r_t` in this expression. The rate component and model yield move together as the short rate changes, leaving the same premium for a given maturity. The approximate version is also constant here because its convexity adjustment depends on maturity and fixed parameters, not today's rate.
 
 That is a restriction of this model, not evidence that real-world premiums never change. The handout's later model with several factors and a changing price of risk allows more flexibility.
+
+The dashboard's rolling option is a smaller extension: it changes lambda by week while keeping the step 1 rate estimates fixed. The same premium formula uses that week's lambda. It remains constant across the bond's future life within that week's calculation. This does not implement the later multi-factor model or forecast future lambda values.
 
 ## Keep the model's pricing error separate
 

@@ -66,6 +66,9 @@ if model.PricingComplete
     if model.Settings.RollingLambda
         writetable(model.Rolling,fullfile(staging,'rolling_lambda.csv'));
     end
+    writetable(model.TermPremium.Summary,fullfile(staging,'term_premium_summary.csv'));
+    writetable(model.TermPremium.Latest,fullfile(staging,'term_premium_latest.csv'));
+    writetable(model.TermPremium.History,fullfile(staging,'term_premium_history.csv'));
 end
 hashes=strings(size(files));
 for k=1:numel(files), hashes(k)=fileHash(fullfile(model.DataDir,files(k))); end
