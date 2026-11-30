@@ -48,10 +48,29 @@ dfaad994aeaf232bcc3204aec4b30c0f0bbb4db410f8985d55c15390a73ff2bd
 
 The weekly script uses Friday's value, or the last earlier value in the same week on holidays. It keeps the source date. It uses the quoted rate divided by 100 as a short-rate proxy; no conversion to an exact one-week zero-coupon rate is made. This is a different input from the monthly 3-month bill file `TB3MS.csv`.
 
-The dashboard also offers weekly business-day averages. Its From week and To week controls select Friday-labelled observations after weekly aggregation, so a Friday start does not discard the preceding business days from that week's average. Saved `sample_audit.csv` files record the 1-month maturity, weekly rule, actual date range, source-day counts, sample mean, and fitted long-run rate separately.
+The confirmed class setting is **1-month maturity, Weekly, Ending Friday, End of Period**. The dashboard starts with this setting. Weekly business-day averages remain an optional comparison. Its From week and To week controls select Friday-labelled observations after weekly aggregation, so a Friday start does not discard the preceding business days from that week's average. Saved `sample_audit.csv` files record the maturity, frequency, aggregation, actual date range, source-day counts, sample mean, and fitted long-run rate separately.
 
 SHA-256:
 
 ```text
 ce1f9aa3ce5b81e97cfffc28491d783c93e524820ace597c07d9b72590ed9e8b
+```
+
+### FRED GUI cross-check
+
+[`raw/DGS1MO_weekly_friday_eop.csv`](raw/DGS1MO_weekly_friday_eop.csv) is the unchanged CSV exported through FRED's graph controls on November 30, 2026:
+
+1. Open [DGS1MO](https://fred.stlouisfed.org/series/DGS1MO) and select **Edit Graph**.
+2. Set **Modify frequency → Weekly, Ending Friday**.
+3. Set **Aggregation method → End of Period**. Keep units as **Percent**.
+4. Close the editor, select **Max**, then **Download → CSV (data)**.
+
+The export contains 1,321 weekly observations from August 3, 2001 to November 20, 2026. All 1,319 observations through November 6 match the script exactly, including 41 weeks with an earlier source day because Friday was a holiday. This file is a check on sampling; calculations still use the daily file so they can record the actual source day and match pricing data. The two newer export weeks do not extend the fitted sample beyond the saved GSW data.
+
+The professor's exact From/To dates are still unconfirmed. Matching the frequency and maturity alone does not establish that we used the same sample as the other groups.
+
+GUI export SHA-256:
+
+```text
+e83a9f513c1f240e28936e90404c3e2a99b00c67ef27134fff88d685cae91705
 ```

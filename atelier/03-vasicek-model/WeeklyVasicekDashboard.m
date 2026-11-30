@@ -6,21 +6,24 @@ if nargin<2, outputDir=fullfile(root,'results','generated','vasicek-dashboard','
 fig=uifigure('Name','Weekly Vasicek | Estimation, Pricing and Term Premium','Position',[60 50 1400 900]);
 rootLayout=uigridlayout(fig,[3 1]); rootLayout.RowHeight={125,40,'1x'};
 controls=uigridlayout(rootLayout,[3 8]);
-controls.RowHeight={22,30,30}; controls.ColumnWidth={145,155,140,140,155,155,140,'1x'};
+controls.RowHeight={22,30,30}; controls.ColumnWidth={145,155,140,140,185,155,140,'1x'};
 labelAt(controls,'Pricing data',1,1); labelAt(controls,'Short rate',1,2);
 labelAt(controls,'From week',1,3); labelAt(controls,'To week',1,4);
 labelAt(controls,'Weekly observation',1,5); labelAt(controls,'Fit lambda to (step 2)',1,6);
 labelAt(controls,'GSW zero-coupon',2,1); labelAt(controls,'1 month | DGS1MO',2,2);
-from=uidatepicker(controls,'Value',datetime(2001,7,31),'DisplayFormat','dd-MMM-yyyy');
+from=uidatepicker(controls,'Value',datetime(2001,8,3),'DisplayFormat','dd-MMM-yyyy');
 from.Layout.Row=2; from.Layout.Column=3;
 to=uidatepicker(controls,'Value',datetime(2026,11,6),'DisplayFormat','dd-MMM-yyyy');
 to.Layout.Row=2; to.Layout.Column=4;
-sampling=uidropdown(controls,'Items',{'Friday values','Weekly averages'}); sampling.Layout.Row=2; sampling.Layout.Column=5;
+sampling=uidropdown(controls,'Items',{'Friday end of period','Weekly averages'}, ...
+    'ItemsData',{'Friday values','Weekly averages'},'Value','Friday values','Tooltip', ...
+    'Class setting: Weekly, Ending Friday; End of Period. Weekly averages are an optional comparison.');
+sampling.Layout.Row=2; sampling.Layout.Column=5;
 objective=uidropdown(controls,'Items',{'Yield errors','Price errors'}); objective.Layout.Row=2; objective.Layout.Column=6;
 estimateButton=uibutton(controls,'Text','1. Estimate rates','ButtonPushedFcn',@estimateRates);
 estimateButton.Layout.Row=2; estimateButton.Layout.Column=7;
 saveButton=uibutton(controls,'Text','Save run','ButtonPushedFcn',@saveResults); saveButton.Layout.Row=2; saveButton.Layout.Column=8;
-note=uilabel(controls,'Text','Weekly step: 1/52 year. 1 basis point (bp) = 0.01 percentage point.');
+note=uilabel(controls,'Text','Class: 1-month rate, Friday end of period. Step: 1/52 year. 1 bp = 0.01 percentage point.');
 note.Layout.Row=3; note.Layout.Column=[1 5];
 labelAt(controls,'Run name',3,6);
 runName=uieditfield(controls,'text','Value','My experiment'); runName.Layout.Row=3; runName.Layout.Column=[7 8];

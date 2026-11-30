@@ -20,6 +20,7 @@ weeklyRate=nan(size(weeks)); sourceDates=NaT(size(weeks));
 sourceStartDates=NaT(size(weeks)); sourceRows=cell(numel(weeks),1);
 for k=1:numel(weeks)
     rows=find(labels==weeks(k));
+    % FRED End of Period uses the last available rate within the week.
     if strcmp(settings.Sampling,'Friday values'), rows=rows(end); end
     sourceRows{k}=rows;
     weeklyRate(k)=mean(T.DGS1MO(rows))/100;
@@ -56,4 +57,10 @@ model.SampleAudit=table("DGS1MO",1,Delta,string(settings.Sampling), ...
     'AvailableDailyFrom','AvailableDailyTo','FirstWeek','LastWeek','FirstSourceDate','LastSourceDate', ...
     'WeeklyObservations','RegressionPairs','SourceDaysUsed','FirstWeekSourceDays','LastWeekSourceDays', ...
     'SampleMean_pct','FittedRbar_pct','Theta_weekly','Sigma_weekly'});
+model.SampleAudit.Frequency="Weekly, Ending Friday";
+if strcmp(settings.Sampling,'Friday values')
+    model.SampleAudit.Aggregation="End of Period";
+else
+    model.SampleAudit.Aggregation="Average";
+end
 end

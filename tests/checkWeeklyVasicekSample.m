@@ -32,5 +32,13 @@ settings.Sampling='Friday values';
 friday=estimateWeeklyVasicek(fullfile(root,'data','raw'),settings);
 assert(abs(friday.rbar-0.0184570410621915)<1e-10 && abs(friday.theta-0.00250404480288335)<1e-10);
 assert(all(cellfun(@numel,friday.SourceRows)==1));
+% Independent FRED GUI export: includes Friday holidays using the earlier rate.
+export=readtable(fullfile(root,'data','raw','DGS1MO_weekly_friday_eop.csv'));
+export.observation_date=datetime(export.observation_date);
+[found,index]=ismember(friday.Dates,export.observation_date);
+assert(all(found) && max(abs(friday.Rates-export.DGS1MO(index)/100))<1e-15);
+assert(sum(friday.SourceDates~=friday.Dates)==41);
+assert(friday.SampleAudit.Aggregation=="End of Period");
+assert(averaged.SampleAudit.Aggregation=="Average");
 fprintf('PASS: 1-month source, weekly sample boundaries, full-week averages, sample-mean distinction and unchanged default fit\n');
 end

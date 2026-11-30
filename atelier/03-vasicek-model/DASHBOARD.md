@@ -16,8 +16,10 @@ You can also open `WeeklyVasicekDashboard.m` and press **Run**. It fits the firs
 Choose **From week**, **To week**, and **Weekly observation**, then press **1. Estimate rates**.
 
 - **Short rate:** the saved 1-month Treasury series, DGS1MO. One month is the rate's maturity; we observe it weekly. The saved data covers July 31, 2001 to November 6, 2026.
-- **Friday values:** Friday's rate, or the last available value earlier in that week on holidays.
-- **Weekly averages:** the average of the available business-day rates in each week.
+- **Friday end of period (class setting):** Friday's rate, or the last available value earlier in that week on holidays. This matches FRED's **Weekly, Ending Friday → End of Period** export.
+- **Weekly averages (optional comparison):** the average of the available business-day rates in each week.
+
+The professor confirmed the Friday end-of-period rule and 1-month maturity. We checked the FRED GUI export against our weekly series: all 1,319 overlapping observations match, including 41 holiday weeks. The default window is August 3, 2001 to November 6, 2026; the professor's exact window still needs confirming. This check does not reproduce the other groups' estimates by itself.
 
 The date controls select Friday-labelled weekly observations. Weekly values are formed from the full set of available business days first, then the weekly sample is selected. Choosing a Friday as From week therefore includes the preceding business days in that first weekly average. The first source day can precede the selected week label. The first week of the saved series has four source days because DGS1MO starts on Tuesday, July 31, 2001.
 

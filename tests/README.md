@@ -29,6 +29,10 @@ The premium dashboard checks, standalone premium checks, rolling checks, and exi
 
 Run `checkWeeklyVasicekSample` to check the source and sample window for step 1. It verifies that a Friday From date keeps the preceding business days in the first weekly average, compares alternative start dates that select the same first week, checks the fitted-rbar identity separately from the sample mean, and preserves the default full-sample estimates.
 
+It also compares all 1,319 fitted Friday observations with the saved FRED GUI export using **Weekly, Ending Friday → End of Period**, including 41 holiday weeks. This checks the sampling independently of our aggregation code.
+
+The FRED export comparison and dashboard checks passed on November 30, 2026 after making the confirmed class setting explicit. The fitted weekly values and parameter estimates are unchanged.
+
 The sample checks, existing dashboard checks, and rolling checks passed on November 30, 2026 after correcting the averaging boundary. MATLAB code analysis reported no issues in the changed functions. Friday and weekly-average sample-audit runs were saved for direct comparison.
 
 For [step 2](../atelier/03-vasicek-model/WEEKLY_PRICING.md), run `checkWeeklyBondPricing` from the same tests folder. It checks the weekly recursion against independent one-week, two-week, and deterministic prices; the source dates; price/yield conversions; and the lambda fit from several starting values. These checks also passed on November 30, 2026. The fitted weekly lambda is approximately `-0.068381`, using price errors as the objective.
