@@ -32,8 +32,10 @@ if model.PricingComplete
         summary.LambdaMode="Rolling"; summary.WindowWeeks=model.Settings.WindowWeeks;
     end
 end
+summary.SampleMean_pct=100*model.SampleMean;
 writetable(summary,fullfile(staging,'summary.csv'));
 writetable(model.Parameters,fullfile(staging,'parameters.csv'));
+writetable(model.SampleAudit,fullfile(staging,'sample_audit.csv'));
 writetable(struct2table(s,'AsArray',true),fullfile(staging,'settings.csv'));
 weekly=table(model.Dates,model.SourceStartDates,model.SourceDates,cellfun(@numel,model.SourceRows), ...
     model.Rates,'VariableNames',{'Week','FirstSourceDate','LastSourceDate','SourceDays','Rate_decimal'});

@@ -27,6 +27,10 @@ For the third dashboard stage, run `checkWeeklyVasicekPremiumDashboard`. It chec
 
 The premium dashboard checks, standalone premium checks, rolling checks, and existing dashboard checks all passed on November 30, 2026. MATLAB code analysis reported no issues in the changed functions. The single-lambda tab, rolling-lambda tab, and term-premium formula view were rendered and visually checked.
 
+Run `checkWeeklyVasicekSample` to check the source and sample window for step 1. It verifies that a Friday From date keeps the preceding business days in the first weekly average, compares alternative start dates that select the same first week, checks the fitted-rbar identity separately from the sample mean, and preserves the default full-sample estimates.
+
+The sample checks, existing dashboard checks, and rolling checks passed on November 30, 2026 after correcting the averaging boundary. MATLAB code analysis reported no issues in the changed functions. Friday and weekly-average sample-audit runs were saved for direct comparison.
+
 For [step 2](../atelier/03-vasicek-model/WEEKLY_PRICING.md), run `checkWeeklyBondPricing` from the same tests folder. It checks the weekly recursion against independent one-week, two-week, and deterministic prices; the source dates; price/yield conversions; and the lambda fit from several starting values. These checks also passed on November 30, 2026. The fitted weekly lambda is approximately `-0.068381`, using price errors as the objective.
 
 For [step 3](../atelier/03-vasicek-model/WEEKLY_TERM_PREMIUM.md), run `checkWeeklyTermPremium`. The checks passed on November 30, 2026: both splits add up to the model yield, the exact premium matches the handout's sum formula, and the exact rate component matches an independent normal-sum calculation. Tests also cover one-week bonds, zero lambda, and zero uncertainty. With this fixed-parameter model, the exact 10-year premium is about 162.47 basis points and is constant over time.

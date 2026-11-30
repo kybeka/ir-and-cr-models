@@ -8,7 +8,7 @@ rootLayout=uigridlayout(fig,[3 1]); rootLayout.RowHeight={125,40,'1x'};
 controls=uigridlayout(rootLayout,[3 8]);
 controls.RowHeight={22,30,30}; controls.ColumnWidth={145,155,140,140,155,155,140,'1x'};
 labelAt(controls,'Pricing data',1,1); labelAt(controls,'Short rate',1,2);
-labelAt(controls,'From',1,3); labelAt(controls,'To',1,4);
+labelAt(controls,'From week',1,3); labelAt(controls,'To week',1,4);
 labelAt(controls,'Weekly observation',1,5); labelAt(controls,'Fit lambda to (step 2)',1,6);
 labelAt(controls,'GSW zero-coupon',2,1); labelAt(controls,'1 month | DGS1MO',2,2);
 from=uidatepicker(controls,'Value',datetime(2001,7,31),'DisplayFormat','dd-MMM-yyyy');
@@ -32,13 +32,14 @@ premiumUI=weeklyVasicekPremiumPanel(premiumTab,@showPremiumCalculation);
 
 %% Estimation: useful units first, followed by the exact values used in the equations.
 eg=uigridlayout(estTab,[2 3]); eg.ColumnWidth={350,'1x','1x'}; eg.RowHeight={'1x','1x'};
-left=uigridlayout(eg,[5 1]); left.Layout.Row=[1 2]; left.RowHeight={80,155,100,25,'1x'};
+left=uigridlayout(eg,[5 1]); left.Layout.Row=[1 2]; left.RowHeight={80,155,120,25,'1x'};
 equation=uilabel(left,'WordWrap','on','FontSize',14);
 readable=uitable(left,'ColumnEditable',false,'ColumnName',{'Estimate','Value'}, ...
     'ColumnWidth',{195,120},'RowName',{});
 uilabel(left,'WordWrap','on','VerticalAlignment','top','Text',sprintf([ ...
-    'Half-life: time for half the gap toward the long-run rate to disappear.\n\n', ...
-    'Shock size is the standard deviation of the weekly error. These estimates describe this sample.']));
+    'Sample average: mean of the selected weekly observations. Rbar comes from a / (1-b); they need not match.\n\n', ...
+    'Half-life: time to close half the gap toward rbar.\n', ...
+    'Sigma: standard deviation of the weekly regression errors.']));
 uilabel(left,'Text','Equation values (decimals)');
 parameters=uitable(left,'ColumnEditable',false,'ColumnName',{'Name','Weekly','Annual approx.'}, ...
     'ColumnWidth',{60,110,125},'RowName',{},'Tooltip', ...
@@ -175,7 +176,8 @@ refreshRuns([],[]); refit([],[]);
             readable.Data={'Long-run rate (rbar)',sprintf('%.2f%%',100*model.rbar); ...
                 'Gap closed each week (theta)',sprintf('%.3f%%',100*model.theta); ...
                 'Weekly shock size (sigma)',sprintf('%.2f bp',1e4*model.sigma); ...
-                'Half-life',sprintf('%.2f years',model.HalfLifeYears)};
+                'Half-life',sprintf('%.2f years',model.HalfLifeYears); ...
+                'Sample average',sprintf('%.4f%%',100*model.SampleMean)};
             parameters.Data=[cellstr(model.Parameters.Parameter),cellstr(compose('%.7f',model.Parameters.WeeklyModel)), ...
                 cellstr(compose('%.7f',model.Parameters.AnnualEquivalent))];
             cla(rateAx); plot(rateAx,model.Dates,100*model.Rates,'LineWidth',1.2);
@@ -403,10 +405,12 @@ refreshRuns([],[]); refit([],[]);
             if isempty(savedRuns)
                 runsTable.Data={}; title(compareAx,'Save a run to start comparing'); return;
             end
-            display=savedRuns(:,{'Label','From','To','Sampling','Pairs','LongRun_pct','GapClosed_pct_week', ...
+            display=savedRuns(:,{'Label','From','To','Sampling','Pairs','LongRun_pct','SampleMean_pct','GapClosed_pct_week', ...
                 'Shock_bp_week','HalfLife_years','Objective','Maturities_years','Lambda','LatestLambda','LambdaMode','WindowWeeks','PricingWeeks','YieldRMSE_bp'});
             display.From=string(display.From,'yyyy-MM-dd'); display.To=string(display.To,'yyyy-MM-dd');
             display.LongRun_pct=compose("%.2f",display.LongRun_pct);
+            display.SampleMean_pct=compose("%.4f",display.SampleMean_pct);
+            display.SampleMean_pct(isnan(savedRuns.SampleMean_pct))="Not recorded";
             display.GapClosed_pct_week=compose("%.3f",display.GapClosed_pct_week);
             display.Shock_bp_week=compose("%.2f",display.Shock_bp_week);
             display.HalfLife_years=compose("%.2f",display.HalfLife_years);
@@ -419,9 +423,9 @@ refreshRuns([],[]); refit([],[]);
             display.LatestLambda(~savedRuns.PricingComplete)="Not fitted";
             display.YieldRMSE_bp(~savedRuns.PricingComplete)="Not fitted";
             runsTable.Data=display;
-            runsTable.ColumnName={'Name','Rates from','Rates to','Sampling','Pairs','rbar %','Gap %/wk','Shock bp/wk', ...
+            runsTable.ColumnName={'Name','Rates from','Rates to','Sampling','Pairs','rbar %','Sample mean %','Gap %/wk','Shock bp/wk', ...
                 'Half-life yr','Fit to','Maturities (years)','lambda ref.','Latest lambda','Lambda mode','Window weeks','Priced weeks','RMSE bp'};
-            runsTable.ColumnWidth={140,95,95,120,55,70,90,105,85,90,135,100,100,100,100,100,100};
+            runsTable.ColumnWidth={140,95,95,120,55,70,110,90,105,85,90,135,100,100,100,100,100,100};
             labels=cellstr(savedRuns.Label+" | "+savedRuns.SavedAt);
             choosers={compareA,compareB};
             for chooserIndex=1:numel(choosers)

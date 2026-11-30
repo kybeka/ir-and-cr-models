@@ -86,6 +86,8 @@ ui.CurveView.Value='Average over sample'; feval(ui.CurveView.ValueChangedFcn,ui.
 ui.RunName.Value='Friday values'; ui.Save([],[]); assert(~contains(ui.Status.Text,'Save did not finish'),ui.Status.Text);
 first=getappdata(ui.Figure,'LastSavedRun');
 assert(isfile(fullfile(first,'estimation.png')) && isfile(fullfile(first,'pricing.png')));
+audit=readtable(fullfile(first,'sample_audit.csv'));
+assert(audit.MaturityMonths==1 && abs(audit.SampleMean_pct-100*y.SampleMean)<1e-10);
 hashes=readtable(fullfile(first,'inputs.csv'),'TextType','string');
 assert(hashes.SHA256(1)=="ce1f9aa3ce5b81e97cfffc28491d783c93e524820ace597c07d9b72590ed9e8b");
 points=readtable(fullfile(first,'pricing_points.csv'));

@@ -48,6 +48,8 @@ dfaad994aeaf232bcc3204aec4b30c0f0bbb4db410f8985d55c15390a73ff2bd
 
 The weekly script uses Friday's value, or the last earlier value in the same week on holidays. It keeps the source date. It uses the quoted rate divided by 100 as a short-rate proxy; no conversion to an exact one-week zero-coupon rate is made. This is a different input from the monthly 3-month bill file `TB3MS.csv`.
 
+The dashboard also offers weekly business-day averages. Its From week and To week controls select Friday-labelled observations after weekly aggregation, so a Friday start does not discard the preceding business days from that week's average. Saved `sample_audit.csv` files record the 1-month maturity, weekly rule, actual date range, source-day counts, sample mean, and fitted long-run rate separately.
+
 SHA-256:
 
 ```text

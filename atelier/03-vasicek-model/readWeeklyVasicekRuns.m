@@ -22,6 +22,9 @@ for k=1:numel(files)
         item.LambdaMode(~logical(item.PricingComplete))="Not fitted";
         item.WindowWeeks=nan(height(item),1); item.LatestLambda=item.Lambda;
     end
+    if ~ismember('SampleMean_pct',item.Properties.VariableNames)
+        item.SampleMean_pct=nan(height(item),1);
+    end
     runs=[runs;item]; %#ok<AGROW>
 end
 if ~isempty(runs), runs=sortrows(runs,'RunID','descend'); end

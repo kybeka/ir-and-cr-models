@@ -13,13 +13,15 @@ You can also open `WeeklyVasicekDashboard.m` and press **Run**. It fits the firs
 
 ## 1. Estimate rates
 
-Choose **From**, **To**, and **Weekly observation**, then press **1. Estimate rates**.
+Choose **From week**, **To week**, and **Weekly observation**, then press **1. Estimate rates**.
 
 - **Short rate:** the saved 1-month Treasury series, DGS1MO. One month is the rate's maturity; we observe it weekly. The saved data covers July 31, 2001 to November 6, 2026.
 - **Friday values:** Friday's rate, or the last available value earlier in that week on holidays.
 - **Weekly averages:** the average of the available business-day rates in each week.
 
-The app keeps weeks whose Friday label is on or before To. The first week can have fewer source days if From falls within a week. Missing weeks are skipped, and a two-week gap is never treated as a one-week regression pair. The status line shows the actual fitted dates.
+The date controls select Friday-labelled weekly observations. Weekly values are formed from the full set of available business days first, then the weekly sample is selected. Choosing a Friday as From week therefore includes the preceding business days in that first weekly average. The first source day can precede the selected week label. The first week of the saved series has four source days because DGS1MO starts on Tuesday, July 31, 2001.
+
+Missing weeks are skipped, and a two-week gap is never treated as a one-week regression pair. The status line shows the actual fitted week labels; source dates and day counts are kept in the saved results.
 
 The main table uses readable units:
 
@@ -29,6 +31,11 @@ The main table uses readable units:
 | Gap closed each week, theta | The percentage of the gap toward rbar that closes in one weekly step, on average. |
 | Weekly shock size, sigma | The standard deviation of the weekly error, in basis points. One basis point is 0.01 percentage point. |
 | Half-life | How many years it takes for half the gap toward rbar to disappear in this model. |
+| Sample average | The arithmetic mean of the selected weekly observations. It is shown separately from the fitted rbar. |
+
+The 1-month maturity, weekly observation rule, and full sample date range are three different settings. This exercise uses a weekly step, Delta = 1/52. Fitting a monthly regression or smoothing over one month changes the model being estimated.
+
+Rbar comes from `a / (1 - b)` in the regression with an intercept. In a finite sample it can differ from the plain sample average. The calculation view shows both, and each save includes `sample_audit.csv` with the source, 1-month maturity, weekly rule, requested and actual dates, source-day counts, sample mean, and fitted estimates.
 
 The smaller table keeps the exact equation values in decimals. Its annual conversions are reporting approximations: theta times 52 and sigma times the square root of 52. Pricing still uses the weekly values. See the [unit guide](WEEKLY_EXERCISE.md#annual-values-in-the-same-results-table).
 
@@ -134,6 +141,7 @@ Each folder contains:
 - `summary.csv`: name, actual fitted dates, sampling, estimates, and pricing RMSE if fitted.
 - `settings.csv`: requested dates, objective, and maturities.
 - `parameters.csv`: weekly equation values and annual reporting conversions.
+- `sample_audit.csv`: rate maturity, aggregation, available and selected dates, observation counts, sample average, and first-step estimates.
 - `weekly_rates.csv`, `source_days.csv`, and `regression.csv`: the weekly values, every source day used, and the fitted regression.
 - `inputs.csv`: input filenames and SHA-256 fingerprints, to identify the exact data copies.
 - `model.mat`: the full result for inspection in MATLAB.
@@ -175,8 +183,11 @@ addpath('tests');
 checkWeeklyVasicekDashboard;
 checkWeeklyVasicekRolling;
 checkWeeklyVasicekPremiumDashboard;
+checkWeeklyVasicekSample;
 ```
 
 The checks compare the price fit with the existing script, recover known lambdas from generated yields, test missing pricing data and calendar gaps, and exercise the real controls. They check that a full-length rolling window reproduces the single fit under both objectives, and that changing future yields cannot affect an earlier lambda window. They also verify the formula arithmetic against the model's prices, displayed units, weekly errors, individual-week curves, separate saves, saved data, input fingerprints, and stale-input handling.
 
 The premium checks compare each vector-lambda result with a direct bond recursion, verify both identities and the treatment of fit gaps, and exercise definitions, averaging, rolling updates, formula links, tab order, and exported data. The older `checkWeeklyTermPremium` also checks the rate component against an independent Gaussian mean-and-variance calculation and tests one-week bonds, zero lambda, and zero sigma.
+
+The sample checks verify the 1-month source and full-week aggregation at the From boundary. They confirm that starting on July 31 or the first Friday selects the same weekly averages, that the fitted rbar is kept distinct from the sample mean, and that the default full-sample results are unchanged.

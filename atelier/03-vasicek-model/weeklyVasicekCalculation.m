@@ -16,8 +16,9 @@ if strcmp(stage,'Estimation')
     blocks(2).Note='A small theta means slow movement toward the long-run rate. Theta is a weekly fraction, not an interest rate.';
     blocks(3).Title='3. Find the long-run rate';
     blocks(3).Formula={'$\widehat{a}=\widehat{\theta}\,\widehat{\bar r}$';'$\widehat{\bar r}=\frac{\widehat{a}}{\widehat{\theta}}$'};
-    blocks(3).Values=sprintf('%.8f / %.8f = %.8f\nLong-run annual rate: %.4f%%',model.a,model.theta,model.rbar,100*model.rbar);
-    blocks(3).Note='The rate is already annualized. Do not multiply rbar by 52. Dividing by a small theta makes this estimate sensitive.';
+    blocks(3).Values=sprintf('%.8f / %.8f = %.8f\nLong-run annual rate: %.4f%%\nPlain sample average: %.4f%%', ...
+        model.a,model.theta,model.rbar,100*model.rbar,100*model.SampleMean);
+    blocks(3).Note='Rbar is the regression-based long-run rate, not the plain sample average. It is already annualized. Small theta makes this ratio sensitive.';
     blocks(4).Title='4. Find the weekly shock size';
     blocks(4).Formula={'$e_{t+1}=r_{t+1}-\widehat{r}_{t+1}$';'$\widehat{\sigma}=\sqrt{\frac{\sum e_{t+1}^{\,2}}{N-2}}$'};
     blocks(4).Values=sprintf('Sum of squared errors: %.9g\nN - 2 = %d - 2 = %d\nSquare root: %.8f = %.2f bp',sse,N,N-2,model.sigma,1e4*model.sigma);
