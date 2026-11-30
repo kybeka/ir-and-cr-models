@@ -1,10 +1,14 @@
-%% 0. Settings for the weekly exercise
+% Step 1: fit next week's rate = a + b * this week's rate + error.
+% Then use theta = 1-b and rbar = a/theta to match equation (3).
+% The rate has a 1-month maturity, but we observe it once a week.
+
+%% 0. Choose the data and where to save the results
 clear; clc; close all;
 projectDir = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 dataFile = fullfile(projectDir, 'data', 'raw', 'DGS1MO.csv');
 outputDir = fullfile(projectDir, 'results', 'generated', 'vasicek-weekly');
 if ~isfolder(outputDir), mkdir(outputDir); end
-startDate = datetime(2001,7,31);
+startDate = datetime(2001,7,31); % first date available for this 1-month series
 Delta = 1/52;                  % one observation step is one week
 
 %% 1. Read the 1-month Treasury rate and take one observation per week
@@ -27,6 +31,8 @@ lastFriday = dateshift(T.Date(end), 'start', 'week') + caldays(5);
 if lastFriday > T.Date(end), lastFriday = lastFriday - calweeks(1); end
 weekDates = (firstFriday:calweeks(1):lastFriday)';
 Weekly = retime(Daily, weekDates, 'previous');
+% Keep the actual source date as well as the Friday label. Reject old values
+% carried from a previous week: Friday minus Monday is at most four days.
 ageDays = days(Weekly.Properties.RowTimes - Weekly.SourceDate);
 Weekly = Weekly(ageDays >= 0 & ageDays <= 4, :);
 assert(height(Weekly)>3, 'Need at least four weekly observations.');
@@ -39,27 +45,35 @@ pairStart = dates(1:end-1); pairStart = pairStart(validPair);
 pairEnd = dates(2:end); pairEnd = pairEnd(validPair);
 rt = r(1:end-1); rt = rt(validPair);
 rNext = r(2:end); rNext = rNext(validPair);
+% Each row pairs this week's rate with next week's rate. The column of ones
+% lets the regression estimate an intercept, a, as well as the slope, b.
 X = [ones(size(rt)), rt];
 nPairs = numel(rt);
 assert(nPairs>2 && rank(X)==2, 'Not enough variation to estimate the regression.');
-coefficients = X \ rNext;
+coefficients = X \ rNext;       % least squares: choose a and b to minimize squared errors
 a = coefficients(1);
 b = coefficients(2);
 fitted = X * coefficients;
 residual = rNext - fitted;
+% Subtract two because we estimated two coefficients, a and b.
 sigma2 = sum(residual.^2) / (nPairs - 2);
 sigma = sqrt(sigma2);           % weekly shock size, in annualized rate units
+% Usual regression standard errors. These assume independent errors with
+% constant variance; they are not a check that those assumptions hold.
 coefficientCovariance = sigma2 * ((X' * X) \ eye(2));
 standardErrors = sqrt(diag(coefficientCovariance));
 
 %% 3. Match the regression to equation (3) in factor_yields.pdf
 % r_next = theta*rbar + (1-theta)*r_t + sigma*epsilon
 % Therefore a = theta*rbar and b = 1-theta.
+% This theta is a weekly adjustment speed, not the pricing rate called theta
+% in the older monthly script, VasicekCalibration.m.
 theta = 1 - b;
 if theta <= 0 || theta >= 1
     error('theta=%.6f is outside (0,1). This sample does not give the assumed positive, stable persistence.', theta);
 end
-rbar = a / theta;
+rbar = a / theta;              % long-run rate; sensitive to errors when theta is small
+% A gap from rbar shrinks by a factor b each week. Solve b^weeks = 0.5.
 halfLifeWeeks = log(0.5) / log(b);
 halfLifeYears = halfLifeWeeks * Delta;
 
@@ -85,6 +99,7 @@ writetimetable(Weekly, fullfile(outputDir, 'weekly_rates.csv'));
 writetable(Regression, fullfile(outputDir, 'weekly_regression.csv'));
 
 %% 5. Compare the rates and look at the regression errors
+% These are fits to the same sample used for estimation, not new-data forecasts.
 figure('Name', 'Weekly Vasicek: 1-month Treasury rate');
 plot(dates, 100*r, 'LineWidth', 1.1); hold on;
 yline(100*rbar, '--', 'Estimated long-run rate');
@@ -100,11 +115,14 @@ subplot(2,2,2);
 plot(pairEnd, 100*residual); grid on; yline(0, ':');
 ylabel('Error (percentage points)'); title('Errors over time');
 subplot(2,2,3);
+% Dividing by sigma puts the errors on the scale of a standard normal variable.
 histogram(residual/sigma, 35, 'Normalization', 'pdf'); hold on;
 z = linspace(-5,5,200);
 plot(z, exp(-z.^2/2)/sqrt(2*pi), 'LineWidth', 1.5); grid on;
 xlabel('Error divided by sigma'); title('Errors compared with a normal curve');
 subplot(2,2,4);
+% Compare sorted errors with normal quantiles. Curved tails mean unusually
+% large errors occur more often (or less often) than the normal model predicts.
 normalScores = sqrt(2) * erfinv(2*((1:nPairs)'-0.5)/nPairs - 1);
 plot(normalScores, sort(residual/sigma), '.'); hold on;
 plot(normalScores, normalScores, '--'); grid on;
