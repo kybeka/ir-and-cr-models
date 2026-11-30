@@ -15,6 +15,8 @@ These weekly checks passed on November 30, 2026 in MATLAB R2026a Update 5. The f
 
 For [step 2](../atelier/03-vasicek-model/WEEKLY_PRICING.md), run `checkWeeklyBondPricing` from the same tests folder. It checks the weekly recursion against independent one-week, two-week, and deterministic prices; the source dates; price/yield conversions; and the lambda fit from several starting values. These checks also passed on November 30, 2026. The fitted weekly lambda is approximately `-0.068381`, using price errors as the objective.
 
+For [step 3](../atelier/03-vasicek-model/WEEKLY_TERM_PREMIUM.md), run `checkWeeklyTermPremium`. The checks passed on November 30, 2026: both splits add up to the model yield, the exact premium matches the handout's sum formula, and the exact rate component matches an independent normal-sum calculation. Tests also cover one-week bonds, zero lambda, and zero uncertainty. With this fixed-parameter model, the exact 10-year premium is about 162.47 basis points and is constant over time.
+
 ## Run the checks yourself
 
 In MATLAB, open the repo folder and run:

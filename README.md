@@ -8,6 +8,8 @@ Notes, MATLAB code, and data for the atelier part of the course at USI.
 
 Then continue with [step 2: weekly bond prices and lambda](atelier/03-vasicek-model/WEEKLY_PRICING.md).
 
+[Step 3: term premiums](atelier/03-vasicek-model/WEEKLY_TERM_PREMIUM.md) splits the fitted yield using both definitions in section 2.2.2.
+
 Open the [atelier guide](atelier/README.md), pick a topic, and run its MATLAB script. The data is already included.
 
 Use the [step-by-step walkthrough](atelier/WALKTHROUGH.md) alongside the scripts to understand the charts and results.

@@ -41,6 +41,8 @@ Results are saved to `results/generated/pca/`. The [shared PCA results](../resul
 
 [Step 2](03-vasicek-model/WEEKLY_PRICING.md) uses those weekly estimates to calculate bond prices and fit `lambda`. Run `WeeklyBondPricing.m` for both steps together.
 
+[Step 3](03-vasicek-model/WEEKLY_TERM_PREMIUM.md) splits the fitted yields into rate components and term premiums. Run `WeeklyTermPremium.m` to work through all three steps.
+
 The earlier monthly example is described below.
 
 Open [VasicekCalibration.m](03-vasicek-model/VasicekCalibration.m).

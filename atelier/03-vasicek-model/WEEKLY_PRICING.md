@@ -90,3 +90,5 @@ checkWeeklyBondPricing;
 ```
 
 The checks cover one-week discounting, a deterministic rate path, an independently calculated two-week Gaussian price, source-date alignment, consistent price/yield conversions, and the lambda fit from several starting values. They do not establish that this one-factor model is a good description of all historical yield curves.
+
+Next: [step 3, term premiums](WEEKLY_TERM_PREMIUM.md), following section 2.2.2.

@@ -59,6 +59,14 @@ The fitted equation is:
 r_next = 0.00004622 + 0.99749596 * r_current + residual
 ```
 
+### Sigma versus sigma squared
+
+We estimate **sigma**, the weekly standard deviation, as required by equation (3). The code first estimates the variance as `sigma2 = sum(residual.^2)/(nPairs-2)`, then takes `sigma = sqrt(sigma2)`. Both are saved so the calculation is easy to check.
+
+Our `sigma = 0.00135057` means a weekly shock size of **0.1351 percentage points**, or **13.51 basis points**, in the annualized rate. If expressed as an annualized volatility using `sigma*sqrt(52)`, it is about **0.00974**. That is a different time scale: use `0.00135057`, not the annualized value, in this weekly recursion.
+
+When comparing estimates with another group, first match the rate series, date range, weekly sampling rule, percent-versus-decimal units, and whether sigma is weekly or annualized. Changes to those choices can change the results. Standard errors printed by this regression also assume independent errors with constant variance.
+
 The fitted model takes about 276.5 weeks, or 5.32 years, to remove half of a gap from `rbar`, on average. This is a sample estimate, not a forecast. The usual regression standard error for `theta` is about `0.002020`, which is large relative to the estimate. Be cautious about treating the estimated long-run rate as a precise number: it divides by a small estimated `theta`.
 
 The charts compare actual and fitted rates and show the residuals. With this sample, the residual plot has large spikes and the normal-distribution plot bends sharply away from the line at both ends. There are more extreme errors than the normal assumption would suggest. The fitted values are one-step fits within the estimation sample, not a test of forecasts on new data.
