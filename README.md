@@ -4,6 +4,8 @@ Notes, MATLAB code, and data for the atelier part of the course at USI.
 
 ## Where to start
 
+For an interactive view, open the [two-tab MATLAB dashboard](atelier/03-vasicek-model/DASHBOARD.md): shared inputs, **Estimation**, and **Pricing**.
+
 **Current exercise:** [weekly Vasicek estimation](atelier/03-vasicek-model/WEEKLY_EXERCISE.md), using the 1-month Treasury rate. Start here to estimate `theta` and `rbar` from equation (3).
 
 Then continue with [step 2: weekly bond prices and lambda](atelier/03-vasicek-model/WEEKLY_PRICING.md).

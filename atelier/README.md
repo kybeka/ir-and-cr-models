@@ -37,6 +37,8 @@ Results are saved to `results/generated/pca/`. The [shared PCA results](../resul
 
 ## 3. Vasicek: a model for interest rates
 
+The [dashboard](03-vasicek-model/DASHBOARD.md) puts weekly estimation and pricing in one window, with date, sampling, maturity, and fitting inputs. Launch it with `WeeklyVasicekDashboard` after adding its folder to the MATLAB path.
+
 **For the current weekly exercise:** open [WeeklyVasicek.m](03-vasicek-model/WeeklyVasicek.m). It uses the **1-month** Treasury rate observed **weekly**, with `Delta = 1/52`, to estimate equation (3). The [weekly exercise guide](03-vasicek-model/WEEKLY_EXERCISE.md) explains the calculation and results. Bond pricing and estimating `lambda` are the next stage.
 
 [Step 2](03-vasicek-model/WEEKLY_PRICING.md) uses those weekly estimates to calculate bond prices and fit `lambda`. Run `WeeklyBondPricing.m` for both steps together.
