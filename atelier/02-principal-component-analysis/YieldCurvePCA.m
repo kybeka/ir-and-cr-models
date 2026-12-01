@@ -75,7 +75,7 @@ if useChanges
     Y = diff(Y);  dates = dates(2:end); % changes between consecutive months
 end
 [nObs, p] = size(Y);
-fprintf('Sample: %s -> %s, T=%d, p=%d\n', datestr(dates(1),'mmm yyyy'), datestr(dates(end),'mmm yyyy'), nObs, p);
+fprintf('Sample: %s -> %s, T=%d, p=%d\n', char(dates(1),'MMM yyyy'), char(dates(end),'MMM yyyy'), nObs, p);
 
 %% 3. Find the main patterns (PCA)
 Rbar  = mean(Y,1);
