@@ -95,8 +95,8 @@ function yieldCurveVideo(Y, dates, mats, labels, ids, outputDir)
 
         xlabel(ax, 'Maturity'); ylabel(ax, 'Yield (%)');
         title(ax, sprintf('US Treasury yield curve - %s\n10Y-3M: %.2f pp   |   10Y-2Y: %.2f pp', ...
-              datestr(dates(i), 'mmm yyyy'), y0(g10)-y0(g3), y0(g10)-y0(g2)));
-        lblDate.String = datestr(dates(i), 'mmm yyyy');
+              char(dates(i), 'MMM yyyy'), y0(g10)-y0(g3), y0(g10)-y0(g2)));
+        lblDate.String = char(dates(i), 'MMM yyyy');
     end
 
     function onPlay(src, ~)
