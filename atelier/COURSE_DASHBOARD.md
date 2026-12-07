@@ -14,7 +14,7 @@ You can also open `atelier/CourseDashboard.m` and press **Run**. It opens one wi
 | PCA | Monthly yield data, component loadings, explained variation, factor histories, and reconstruction errors. |
 | Vasicek | Estimation, Pricing, and Term premium, with Calculations and Saved runs after those three stages. |
 | Stochastic Volatility | Empty TODO section. |
-| N-Factor | PCA-based VAR estimation, coefficients, eigenvalues, fit charts, source dates and saved estimates. Pricing and Term premium still need their calibration; Volatility has the calculation and display ready for fitted bond loadings. |
+| N-Factor | PCA-based VAR estimation, selectable constant risk prices, yield fits, exact term premiums, volatility by maturity, and saved runs. |
 
 ## PCA
 
@@ -36,7 +36,7 @@ PCA, Vasicek and N-Factor keep separate settings and results. The PCA topic uses
 
 ## What remains
 
-The earlier interactive yield-curve animation remains a standalone script. Stochastic Volatility remains a TODO section. N-Factor can now fit the VAR from the course data, but its bond pricing, risk-price calibration and term premium are still to do. The topics do not share a calibration or a forced common sample.
+The earlier interactive yield-curve animation remains a standalone script. Stochastic Volatility remains a TODO section. N-Factor currently uses constant risk prices; the state-dependent capital Lambda matrix from equation (10) is a later extension. The topics do not share a calibration or a forced common sample.
 
 ## N-Factor: estimate PCA and VAR
 
@@ -69,9 +69,32 @@ Use **Results to display** to switch between **Original OLS** and **Applied fit*
 
 The stationary mean is `(I-B)\A`. It is shown only when the displayed dynamics are stable, away from the numerical unit boundary, and the calculation is well conditioned. It is a model mean, not the same calculation as averaging the sample. The fit chart and RMSE use the same sample that estimated the PCA and VAR. They are not a test of forecasts on unseen data.
 
-### Saving estimates
+## N-Factor: choose which risks to price
 
-**Save estimates** writes a separate run under `results/generated/n-factor/runs/`. The full model is saved so the PCA basis, state order, units and VAR coefficients stay together. Hover over the saved message for the folder path.
+After estimating the VAR, open **N-Factor → Pricing**. The default two-state model keeps both lambdas:
+
+| Checkbox | Which shock it prices | Default |
+| --- | --- | --- |
+| lambda 1 | 1-month short-rate shock | Fixed at zero |
+| lambda 2 | PC1 level shock | Estimated |
+
+Press **Fit risk prices**. Check both boxes to estimate both values together. An unchecked lambda stays in the vector at zero; its factor stays in the VAR. Leaving every box unchecked gives the zero-risk-price comparison. When PC2 and PC3 are added, their risk-price checkboxes appear too, initially unchecked. Choices follow the state names when the number of factors changes.
+
+This implements a **constant risk-price vector**, with capital Lambda set to zero in handout equation (10). Lambda 1 and lambda 2 here are components of that vector, not the constant and state-dependent parts of equation (10). Values price one standard-normal shock per model step; they are not interest-rate percentages.
+
+The shock convention matters when fitting only some lambdas. We use a lower-triangular Cholesky factor Sigma with `Omega = Sigma * Sigma'`, in the displayed state order. In `[short rate, PC1]`, the first shock can affect both states; the second is the part of the PC1 shock left after accounting for the short-rate shock. The saved shock-loading matrix records this choice.
+
+Pricing holds the applied VAR estimates fixed. It uses equation (12), with the short rate as the first state, and fits the selected lambdas by ordinary least squares on GSW yield errors across all matched dates and maturities. GSW zero-coupon yields and the included 1-month rate are required for this pricing step. The monthly FRED and PCs-only choices remain available for estimation.
+
+For constant lambdas, the risk-adjusted intercept is `A - Sigma * lambda`; the transition B is unchanged. Log bond prices are linear in the selected lambdas, so the fit uses a direct least-squares solve. If selected terms cannot be distinguished by the available maturities, the fit reports that problem. The design condition number is shown with the results.
+
+The charts show the average yield curve, a loss profile for a selected lambda, and observed versus fitted yields at a chosen maturity. A loss profile changes one lambda while holding the other fitted values fixed. RMSE is in basis points and measures the fit within this sample.
+
+Changing a checkbox clears the previous pricing fit, term-premium view and volatility curve. Changing the VAR sample, factor count or eigenvalue cap also clears them. A display-only switch between original and applied VAR coefficients does not refit pricing; pricing always uses the applied VAR.
+
+### Saving estimates and pricing
+
+**Save estimates** in Estimation and **Save run** in Pricing write a separate run under `results/generated/n-factor/runs/`. The full model keeps the PCA basis, state order, VAR coefficients, checkbox choices and any completed pricing fit together. Hover over the saved message for the folder path.
 
 | Files | Contents |
 | --- | --- |
@@ -82,6 +105,9 @@ The stationary mean is `(I-B)\A`. It is shown only when the displayed dynamics a
 | `original_parameters.csv`, `original_B.csv`, `original_Omega.csv`, `original_OmegaDF.csv`, `original_sample_fit.csv` | Original OLS coefficients, covariance and fitted pairs. |
 | `applied_parameters.csv`, `applied_B.csv`, `applied_Omega.csv`, `applied_OmegaDF.csv`, `applied_sample_fit.csv` | Applied coefficients, covariance and fitted pairs. |
 | `fit_summary.csv`, `model.mat` | Fit summary and the complete MATLAB model. |
+| `risk_price_selection.csv` | Active states and which lambdas are free, including before a pricing fit. |
+| `risk_prices.csv`, `pricing_shock_loadings.csv` | Fitted lambda vector, fixed-zero terms and the Cholesky shock convention. Written after pricing. |
+| `pricing_fit.csv`, `pricing_summary.csv`, `pricing_yields.csv` | Yield-fit errors, specification, curves, exact rate components, term premiums and observed-minus-model gaps. Written after pricing. |
 
 ## N-Factor: check B after estimation
 
@@ -130,7 +156,9 @@ The data-fitting function `estimateVAR1` goes further: if B changes, it refits t
 
 ## N-Factor: four stages and volatility
 
-The nested tabs follow **Estimation → Pricing → Term premium → Volatility**. Estimation fits the PCA-based VAR. Pricing and Term premium show their equations while the short-rate mapping and risk-price calibration are still to do. Volatility has a maturity-curve plot and table, initially empty because the N-Factor bond loadings have not been fitted. No example curve is displayed as a course-data result.
+The nested tabs follow **Estimation → Pricing → Term premium → Volatility**. Estimation fits the PCA-based VAR. Pricing fits the checked constant risk prices. The last two tabs then use the fitted bond coefficients and covariance. They stay empty until pricing is fitted.
+
+**Term premium** compares the model yield with the exact rate component obtained by setting all lambdas to zero. That component includes the Gaussian variance term; it is not simply the average expected future rate. The table reports the observed-minus-model gap separately. With capital Lambda set to zero, the exact premium is constant over time at each maturity, although it can differ across maturities.
 
 For the Gaussian model in sections 3.1-3.2 of `factor_yields.pdf`, write the state shock covariance as Omega. The handout instead writes a loading matrix Sigma multiplying standard-normal shocks, so **Omega = Sigma * Sigma'**. For bond loading B_n and maturity tau = n * Delta:
 
@@ -145,7 +173,7 @@ This is the one-model-step shock in the annual yield at a fixed maturity. It can
 
 `nFactorYieldVolatility(bondLoadings, innovationCovariance, maturityYears)` performs this calculation. Loading columns correspond to maturities; the covariance and loadings must use the same state basis and units. Maturities are years, and log prices are dimensionless. The output gives annual-yield decimal shocks and basis points **per model step**, without square-root-of-time annualization. The covariance must be symmetric and positive semidefinite; only numerical roundoff below the relative tolerance is accepted in zero-variance directions.
 
-The future pricing fit can send its coefficients to the live view with:
+The Pricing tab updates Volatility automatically. A separately fitted model can also send its coefficients with:
 
 ```matlab
 ui.NFactor.UpdateVolatility(bondLoadings, innovationCovariance, maturityYears, Delta);

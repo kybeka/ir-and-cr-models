@@ -1,5 +1,5 @@
 function ui = NFactorPanel(parent,dataDir,outputDir,pcaUI)
-% Estimate the factor dynamics here; pricing uses its own later calibration.
+% Keep physical estimation and risk-price calibration as separate steps.
 project=fileparts(fileparts(fileparts(mfilename('fullpath'))));
 if nargin<2, dataDir=fullfile(project,'data','raw'); end
 if nargin<3, outputDir=fullfile(project,'results','generated','n-factor','runs'); end
@@ -70,14 +70,14 @@ pcaDetail=uilabel(pcaLayout,'WordWrap','on'); loadAx=uiaxes(pcaLayout); scoreAx=
 auditLayout=uigridlayout(auditTab,[2 1]); auditLayout.RowHeight={220,'1x'};
 sampleDetail=uilabel(auditLayout,'WordWrap','on','VerticalAlignment','top');
 dateTable=uitable(auditLayout,'ColumnEditable',false,'RowName',{});
-stage(pricing,'2. Fit bond prices and yields', ...
-    {'$\log P_t(n)=a_n+B_n^{\top}X_t$';'$y_t(n)=-\frac{a_n+B_n^{\top}X_t}{n\Delta}$'}, ...
-    ['The VAR is estimated in the first tab. Pricing still needs the short-rate mapping and a risk-price calibration. ', ...
-    'B_n is the bond-loading vector for maturity n; B in Estimation is the VAR transition matrix.']);
-stage(premium,'3. Separate the rate component and term premium', ...
+pricingUI=NFactorPricingPanel(pricing,@pricingChanged,@saveResults);
+[premiumLayout,premiumDetail]=stage(premium,'3. Separate the rate component and term premium', ...
     {'$TP_t(n)=y_t^{\mathrm{model}}(n)-q_t(n)$';'$q_t(n)=-\frac{\alpha_n+\beta_n^{\top}X_t}{n\Delta}$'}, ...
-    ['Awaiting the pricing fit. The rate component q uses zero risk pricing with the same factor dynamics and shock covariance. ', ...
-    'Any gap between the observed yield and model yield is reported separately.']);
+    'Fit risk prices first. The rate component uses the same states and covariance with all risk prices set to zero.');
+premiumBottom=uigridlayout(premiumLayout,[1 2]); premiumBottom.Layout.Row=4; premiumBottom.ColumnWidth={'1x',510};
+premiumAxes=uiaxes(premiumBottom);
+premiumTable=uitable(premiumBottom,'ColumnName',{'Years','Model (%)','Rate (% / year)','Premium (bp)','Fit gap (bp)'}, ...
+    'ColumnWidth',{60,95,110,100,100},'ColumnEditable',false,'RowName',{});
 layout=uigridlayout(volatility,[1 2]); layout.ColumnWidth={420,'1x'}; layout.ColumnSpacing=20;
 volLeft=uigridlayout(layout,[5 1]); volLeft.RowHeight={28,64,136,64,'1x'}; volLeft.Padding=[0 0 0 0];
 uilabel(volLeft,'Text','4. Volatility across maturities','FontSize',18,'Tag','vasicek-heading');
@@ -107,6 +107,7 @@ ui=struct('ModelHost',parent,'Tabs',tabs,'EstimationTab',estimation,'PricingTab'
     'SummaryTable',summaryTable,'BTable',bTable,'OmegaTable',omegaTable,'StateChoice',stateChoice, ...
     'FitAxes',fitAx,'ResidualAxes',residualAx,'RootAxes',rootAx,'LoadingsAxes',loadAx,'ScoreAxes',scoreAx, ...
     'SourceDatesTable',dateTable,'VTable',vTable,'DTable',dTable, ...
+    'Pricing',pricingUI,'PremiumAxes',premiumAxes,'PremiumTable',premiumTable,'PremiumDetail',premiumDetail, ...
     'VolatilityAxes',ax,'VolatilityTable',values,'VolatilityDetail',detail, ...
     'UpdateVolatility',@updateVolatility,'ClearVolatility',@clearVolatility, ...
     'CapEigenvalues',capCheck,'TransitionDetail',transitionDetail,'TransitionTable',transitionTable, ...
@@ -134,9 +135,10 @@ clearTransition;
                 'Components',components.Value,'MaxMaturity',maximum.Value,'IncludeShortRate',includeShort.Value,'CapEnabled',capCheck.Value);
             data=prepareNFactorData(dataDir,settings);
             fit=estimateVAR1(data.Dates,data.States,data.Delta,capCheck.Value);
-            model=struct('Settings',settings,'Data',data,'PCA',data.PCA,'VAR',fit);
+            model=struct('Settings',settings,'Data',data,'PCA',data.PCA,'VAR',fit,'Pricing',[]);
+            pricingUI.SetEstimation(model); model.PricingSelection=pricingUI.Selection();
             dirty=false; parent.UserData=model; originalTransition=fit.Original.B; estimation.UserData=fit.Transition;
-            clearVolatility; stateChoice.ItemsData=[]; stateChoice.Items=data.Labels;
+            clearVolatility; clearPremium; stateChoice.ItemsData=[]; stateChoice.Items=data.Labels;
             stateChoice.ItemsData=1:numel(data.Labels); stateChoice.Value=1;
             dateTable.Data=data.SourceDates; drawResults([],[]); saveButton.Enable='on';
         catch err
@@ -149,8 +151,9 @@ clearTransition;
         if ~isempty(model) && ~dirty
             fit=estimateVAR1(model.Data.Dates,model.Data.States,model.Data.Delta,capCheck.Value);
             model.VAR=fit; model.Settings.CapEnabled=capCheck.Value; model.Data.Settings.CapEnabled=capCheck.Value;
+            model.Pricing=[]; pricingUI.SetEstimation(model); model.PricingSelection=pricingUI.Selection();
             parent.UserData=model;
-            estimation.UserData=fit.Transition; clearVolatility; drawResults([],[]);
+            estimation.UserData=fit.Transition; clearVolatility; clearPremium; drawResults([],[]);
         elseif ~isempty(originalTransition)
             prepareTransition(originalTransition);
         else
@@ -265,8 +268,38 @@ clearTransition;
         end
     end
 
+    function pricingChanged(result)
+        clearPremium; clearVolatility;
+        if isempty(model), return; end
+        model.Pricing=result; model.PricingSelection=pricingUI.Selection(); parent.UserData=model;
+        if isempty(result)
+            status.Text='N-Factor | Risk-price choices changed. Refit pricing; VAR estimates are unchanged.';
+            return;
+        end
+        premium.UserData=result;
+        premiumDetail.Text=['Exact rate component: same model with all lambdas set to zero. ', ...
+            'Premium = model yield minus that rate component. The observed-minus-model gap is separate. ', ...
+            'With constant lambdas, this exact premium is constant over time at each maturity.'];
+        cla(premiumAxes); plot(premiumAxes,result.Maturities,100*mean(result.ModelYields,1),'o-','Color',theme.Model,'LineWidth',1.7);
+        hold(premiumAxes,'on'); plot(premiumAxes,result.Maturities,100*mean(result.ExactRateYields,1),'s--','Color',theme.Reference,'LineWidth',1.7);
+        hold(premiumAxes,'off'); grid(premiumAxes,'on'); title(premiumAxes,'Average yield and exact rate component');
+        xlabel(premiumAxes,'Years to maturity'); ylabel(premiumAxes,'Annual yield (%)');
+        legend(premiumAxes,'Model yield','Rate component (lambda = 0)','Location','best');
+        premiumTable.Data=[result.Maturities',100*mean(result.ModelYields,1)',100*mean(result.ExactRateYields,1)', ...
+            1e4*mean(result.TermPremium,1)',1e4*mean(result.ObservedModelGap,1)'];
+        updateVolatility(result.BondB,result.Omega,result.Maturities,result.Delta);
+        status.Text=sprintf('N-Factor | Free lambdas: %d | yield RMSE %.3f bp',sum(result.FreeMask),result.YieldRMSE);
+    end
+
+    function clearPremium
+        premium.UserData=[]; premiumTable.Data={}; cla(premiumAxes); legend(premiumAxes,'off');
+        title(premiumAxes,'Fit risk prices to show the decomposition');
+        premiumDetail.Text='Fit risk prices first. The rate component uses the same states and covariance with all risk prices set to zero.';
+    end
+
     function clearTransition
         model=[]; originalTransition=[]; dirty=true; parent.UserData=[]; estimation.UserData=[];
+        pricingUI.Clear(); clearPremium;
         saveButton.Enable='off'; transitionTable.Data={}; transitionTable.Visible='off';
         clearTables={summaryTable,bTable,omegaTable,vTable,dTable,dateTable};
         for tableIndex=1:numel(clearTables), clearTables{tableIndex}.Data={}; end
@@ -321,14 +354,14 @@ function matrixData(control,values,names)
 control.Data=values; control.RowName=names; control.ColumnName=names;
 end
 
-function stage(parent,title,formulas,description)
+function [layout,descriptionLabel]=stage(parent,title,formulas,description)
 layout=uigridlayout(parent,[4 1]); layout.RowHeight={36,148,90,'1x'}; layout.Padding=[24 20 24 20];
 uilabel(layout,'Text',title,'FontSize',20,'Tag','vasicek-heading');
 equations=uigridlayout(layout,[numel(formulas) 1]); equations.Padding=[0 0 0 0];
 for k=1:numel(formulas)
     uilabel(equations,'Text',formulas{k},'Interpreter','latex','FontSize',22,'Tag','vasicek-formula');
 end
-uilabel(layout,'Text',description,'WordWrap','on','FontSize',14,'VerticalAlignment','top');
+descriptionLabel=uilabel(layout,'Text',description,'WordWrap','on','FontSize',14,'VerticalAlignment','top');
 end
 
 function text=rootText(values)

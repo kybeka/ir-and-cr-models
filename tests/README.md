@@ -1,5 +1,11 @@
 # Checking the MATLAB scripts
 
+Run `checkNFactorRiskPrices` for selected constant risk prices. It compares the scalar recursion with Vasicek, recovers known lambda vectors from separate bond recursions, compares selected fits with a stacked least-squares solve, and checks zero prices of risk, full shock covariance, extra factors, term-premium identities and invalid inputs.
+
+Run `checkNFactorPricingDashboard` for the full course window. It checks the level-only default, fitting both lambdas, fixed-zero terms, unchanged VAR/PCA/Vasicek results, loss profiles, factor expansion, linked premium and volatility views, clearing old results, and saved checkbox choices and coefficients.
+
+The pricing checks and the existing N-Factor estimation, cap and volatility checks passed in MATLAB R2026a on December 7, 2026. Code analysis was clean. Pricing, term-premium and volatility views were rendered and checked. With the default 2001-2026 sample, lambda 2 alone is about -0.11090 and yield RMSE is 52.7263 bp. Fitting both gives roughly [-0.04958, -0.05887] and 51.9677 bp. These are in-sample fits using the stated Cholesky shock convention.
+
 Run `checkVAR1Estimation` for the PCA-based model's VAR calculation. It compares A and B with a separate OLS solve for one, two and three states, checks the full residual covariance and its two normalizations, tests weekly and monthly gaps, and checks changes of state units and basis. It also checks that capping B refits the intercept, residuals and covariance, while keeping the original fit. Unstable or near-unit fits do not report a reliable stationary mean.
 
 Run `checkNFactorData` for the observations sent into PCA. Known files check matched Friday and month-end source days, missing periods, FRED monthly averages, the optional 1-month rate, units and PC expansion. It also checks the shared PCA calculation against known results and the existing monthly wrapper. No monthly scores are interpolated into weekly observations.

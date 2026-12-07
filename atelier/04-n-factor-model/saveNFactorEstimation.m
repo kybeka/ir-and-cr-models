@@ -33,5 +33,26 @@ summary=table(fit.N,fit.DegreesOfFreedom,fit.SkippedPairs,fit.Original.Diagnosti
     fit.Applied.Diagnostics.SpectralRadius,fit.Transition.ChangedCount,fit.AdjustmentNote,fit.OmegaDFNote, ...
     'VariableNames',{'LagPairs','DegreesOfFreedom','SkippedPairs','OriginalRadius','AppliedRadius','CappedRoots','Adjustment','CovarianceDFNote'});
 writetable(summary,fullfile(folder,'fit_summary.csv'));
+if isfield(model,'PricingSelection')
+    writetable(model.PricingSelection,fullfile(folder,'risk_price_selection.csv'));
+end
+if isfield(model,'Pricing') && ~isempty(model.Pricing)
+    pricing=model.Pricing; risk=pricing.Selection; risk.Value=pricing.Lambda;
+    writetable(risk,fullfile(folder,'risk_prices.csv'));
+    writetable(pricing.FitTable,fullfile(folder,'pricing_fit.csv'));
+    writetable(array2table(pricing.Sigma,'VariableNames',names,'RowNames',names), ...
+        fullfile(folder,'pricing_shock_loadings.csv'),'WriteRowNames',true);
+    suffixes=cellstr(compose('%gY',pricing.Maturities));
+    yieldNames=matlab.lang.makeValidName([strcat('Observed_',suffixes),strcat('Model_',suffixes), ...
+        strcat('RateComponent_',suffixes),strcat('PremiumBP_',suffixes),strcat('FitGapBP_',suffixes)]);
+    curves=[table(pricing.Dates,'VariableNames',{'Period'}),array2table( ...
+        [pricing.ObservedYields,pricing.ModelYields,pricing.ExactRateYields, ...
+        1e4*pricing.TermPremium,1e4*pricing.ObservedModelGap],'VariableNames',yieldNames)];
+    writetable(curves,fullfile(folder,'pricing_yields.csv'));
+    pricingSummary=table(pricing.YieldRMSE,sum(pricing.FreeMask),pricing.DesignCondition, ...
+        pricing.Specification,pricing.ShockConvention,'VariableNames', ...
+        {'YieldRMSE_bp','FreeLambdas','DesignCondition','Specification','ShockConvention'});
+    writetable(pricingSummary,fullfile(folder,'pricing_summary.csv'));
+end
 save(fullfile(folder,'model.mat'),'model');
 end

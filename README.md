@@ -13,7 +13,7 @@ CourseDashboard;
 
 The [standalone Vasicek dashboard](atelier/03-vasicek-model/DASHBOARD.md) is still available: follow the formulas, estimate weekly rates, fit bond prices, extract the term premium, and save named runs to compare later.
 
-**N-Factor exercise:** open **N-Factor → Estimation** and press **Estimate PCA + VAR**. Start with the 1-month rate and PC1, then add PC2 and PC3. The [dashboard guide](atelier/COURSE_DASHBOARD.md#n-factor-estimate-pca-and-var) explains the matrices, date matching and stability checks.
+**N-Factor exercise:** open **N-Factor → Estimation** and press **Estimate PCA + VAR**. Start with the 1-month rate and PC1, then add PC2 and PC3. In **Pricing**, choose which lambdas to estimate; PC1's level risk is selected by default. The [dashboard guide](atelier/COURSE_DASHBOARD.md#n-factor-estimate-pca-and-var) explains the steps.
 
 **Weekly Vasicek exercise:** [estimate the short rate](atelier/03-vasicek-model/WEEKLY_EXERCISE.md), using the 1-month Treasury rate. Start here to estimate `theta` and `rbar` from equation (3).
 
@@ -32,7 +32,7 @@ Use the [step-by-step walkthrough](atelier/WALKTHROUGH.md) alongside the scripts
 | [1. Yield curves](atelier/01-yield-curves/InteractiveYieldCurve.m) | Shows how US Treasury yields changed over time. You can play the chart and save a video. |
 | [2. PCA](atelier/02-principal-component-analysis/YieldCurvePCA.m) | Finds the main patterns in how the yield curve moves. |
 | [3. Weekly Vasicek](atelier/03-vasicek-model/WeeklyVasicekDashboard.m) | Estimates weekly rates, fits bond pricing, and extracts the term premium. |
-| [4. N-Factor estimation](atelier/COURSE_DASHBOARD.md#n-factor-estimate-pca-and-var) | Fits a VAR to the short rate and PCA factors; reports A, B, shock covariance and stability. |
+| [4. N-Factor](atelier/COURSE_DASHBOARD.md#n-factor-estimate-pca-and-var) | Fits the PCA-based VAR and selected risk prices, then shows term premiums and volatility by maturity. |
 
 ## What is in each folder?
 
