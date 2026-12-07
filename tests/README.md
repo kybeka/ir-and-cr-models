@@ -1,5 +1,9 @@
 # Checking the MATLAB scripts
 
+Run `checkNFactorVolatility` for the four N-Factor stages and the volatility calculation. Known parameters check the full covariance, maturity scaling, the one-step short-rate limit, invariance to a change of factor basis, invalid covariances, the empty initial plot, and plot/table updates when pricing coefficients are supplied. These are mathematical and UI checks, not an N-Factor fit to the course data.
+
+These checks passed in MATLAB R2026a on December 7, 2026. MATLAB code analysis reported no issues in the new functions or the updated course launcher.
+
 Run `checkVAR1Transition` for the N-Factor matrix diagnostics. Known matrices check one-, two- and three-variable cases, negative and complex eigenvalues, the strict unit-circle condition, the numerical boundary flag, inverse-based reconstruction for a nonsymmetric matrix, and the Schur fallback for a defective matrix. These checks use specified matrices, not an estimated course dataset.
 
 These checks passed in MATLAB R2026a on December 7, 2026. MATLAB code analysis reported no issues in the diagnostic function or its check.

@@ -14,7 +14,7 @@ You can also open `atelier/CourseDashboard.m` and press **Run**. It opens one wi
 | PCA | Monthly yield data, component loadings, explained variation, factor histories, and reconstruction errors. |
 | Vasicek | Estimation, Pricing, and Term premium, with Calculations and Saved runs after those three stages. |
 | Stochastic Volatility | Empty TODO section. |
-| N-Factor | A place for the equations and code from the next class work. No model is implemented there yet. |
+| N-Factor | Estimation, Pricing, Term premium and Volatility. Stage formulas, transition-matrix diagnostics and the volatility calculation are ready; a course-data VAR/pricing fit is still pending. |
 
 ## PCA
 
@@ -36,11 +36,11 @@ PCA and Vasicek keep separate settings and results. PCA uses monthly observation
 
 ## What has not been combined yet
 
-The earlier interactive yield-curve animation remains a standalone script. Stochastic Volatility and N-Factor are placeholders, ready to fill in as the course work develops. This first pass combines navigation and the two working analysis sections; it does not add a common calibration or force them to use the same sample.
+The earlier interactive yield-curve animation remains a standalone script. Stochastic Volatility remains a TODO section. N-Factor now has its four stages, but no VAR or pricing fit has been estimated from the course data yet. There is no common calibration across the topics, and their samples are not forced to match.
 
 ## N-Factor: check B after estimation
 
-The transition-matrix calculation is ready in `04-n-factor-model/analyzeVAR1Transition.m`. The N-Factor tab still has no fitted VAR, so there are no estimated eigenvalues to report yet. The calculation accepts any number of state variables, including PC1 alone, then PC1-PC2 and PC1-PC2-PC3, or a vector that also contains the short rate.
+The transition-matrix calculation is ready in `04-n-factor-model/analyzeVAR1Transition.m`. The N-Factor Estimation tab still has no fitted VAR, so there are no estimated eigenvalues to report yet. The calculation accepts any number of state variables, including PC1 alone, then PC1-PC2 and PC1-PC2-PC3, or a vector that also contains the short rate.
 
 For the column-vector equation `x_t = A + B*x_(t-1) + u_t`, run this after fitting B:
 
@@ -63,3 +63,28 @@ The helper checks the eigenvector condition number and the reconstruction error.
 `IsStable` reports the strict computed condition `SpectralRadius < 1`. `Stability` adds a numerical flag when the radius is within `1e-8` of one, so a nearly unit-root result is labelled **Near unit boundary**. This tolerance is not a confidence interval. Both the margin to one and the tolerance are returned; an optional second argument changes the tolerance.
 
 Use the fitted VAR transition matrix B here, not the PCA loading matrix or covariance matrix. Selecting the actual state vector and aligning its dates and frequency remain part of the VAR estimation step.
+
+## N-Factor: four stages and volatility
+
+The nested tabs follow **Estimation → Pricing → Term premium → Volatility**. The first three show the equations for their stages and explain which fits are still needed. Volatility has a maturity-curve plot and table, initially empty because no N-Factor pricing model has been fitted. No example curve is displayed as a course-data result.
+
+For the Gaussian model in sections 3.1-3.2 of `factor_yields.pdf`, write the state shock covariance as Omega. The handout instead writes a loading matrix Sigma multiplying standard-normal shocks, so **Omega = Sigma * Sigma'**. For bond loading B_n and maturity tau = n * Delta:
+
+```text
+log P_t(n) = a_n + B_n' * X_t
+yield shock = -B_n' * u_(t+1) / tau
+conditional yield variance = B_n' * Omega * B_n / tau^2
+conditional yield volatility = sqrt(B_n' * Omega * B_n) / tau
+```
+
+This is the one-model-step shock in the annual yield at a fixed maturity. It can vary with maturity because the bond loadings and tau change. With fixed parameters and constant Omega, it stays constant over time at each maturity. Having N factors does not by itself imply constant volatility; the constant-covariance Gaussian specification does. Stochastic volatility is a separate extension. The Federal Reserve also describes constant yield volatility as a restriction of affine Gaussian models in [Tips from TIPS](https://www.federalreserve.gov/pubs/feds/2008/200830/index.html).
+
+`nFactorYieldVolatility(bondLoadings, innovationCovariance, maturityYears)` performs this calculation. Loading columns correspond to maturities; the covariance and loadings must use the same state basis and units. Maturities are years, and log prices are dimensionless. The output gives annual-yield decimal shocks and basis points **per model step**, without square-root-of-time annualization. The covariance must be symmetric and positive semidefinite; only numerical roundoff below the relative tolerance is accepted in zero-variance directions.
+
+The future pricing fit can send its coefficients to the live view with:
+
+```matlab
+ui.NFactor.UpdateVolatility(bondLoadings, innovationCovariance, maturityYears, Delta);
+```
+
+The graph and table then show the supplied model's curve, with weekly or monthly units according to Delta. `ui.NFactor.ClearVolatility()` removes an old curve when its pricing inputs change. This display hook does not estimate a VAR or calibrate risk-price parameters by itself.

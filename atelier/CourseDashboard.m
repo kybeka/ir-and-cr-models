@@ -1,7 +1,8 @@
 function ui = CourseDashboard(dataDir,outputDir)
 % One course window; each topic owns its controls and results.
 root=fileparts(fileparts(mfilename('fullpath')));
-addpath(fullfile(root,'atelier','02-principal-component-analysis'),fullfile(root,'atelier','03-vasicek-model'));
+addpath(fullfile(root,'atelier','02-principal-component-analysis'),fullfile(root,'atelier','03-vasicek-model'), ...
+    fullfile(root,'atelier','04-n-factor-model'));
 if nargin<1, dataDir=fullfile(root,'data','raw'); end
 if nargin<2, outputDir=fullfile(root,'results','generated'); end
 fig=uifigure('Name','Interest Rate and Credit Risk Models','Position',[40 40 1500 980]);
@@ -13,13 +14,13 @@ tabs=uitabgroup(layout);
 pcaTab=uitab(tabs,'Title','PCA'); vasicekTab=uitab(tabs,'Title','Vasicek');
 svTab=uitab(tabs,'Title','Stochastic Volatility'); nFactorTab=uitab(tabs,'Title','N-Factor');
 placeholder(svTab,'Stochastic volatility','TODO');
-placeholder(nFactorTab,'N-Factor','Ready for today''s equations and code.');
+nFactor=NFactorPanel(nFactorTab);
 weeklyVasicekTheme(fig); drawnow;
 pca=YieldCurvePCAPanel(pcaTab,dataDir,fullfile(outputDir,'pca-dashboard','runs'));
 vasicek=WeeklyVasicekDashboard(dataDir,fullfile(outputDir,'vasicek-dashboard','runs'),vasicekTab);
 tabs.SelectedTab=pcaTab; weeklyVasicekTheme(fig);
 ui=struct('Figure',fig,'Tabs',tabs,'PCATab',pcaTab,'VasicekTab',vasicekTab, ...
-    'StochasticVolatilityTab',svTab,'NFactorTab',nFactorTab,'PCA',pca,'Vasicek',vasicek);
+    'StochasticVolatilityTab',svTab,'NFactorTab',nFactorTab,'PCA',pca,'Vasicek',vasicek,'NFactor',nFactor);
 end
 
 function placeholder(parent,title,message)
