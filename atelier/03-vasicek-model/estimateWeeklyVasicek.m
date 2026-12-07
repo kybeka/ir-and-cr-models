@@ -3,6 +3,8 @@ function model = estimateWeeklyVasicek(dataDir,settings)
 assert(settings.StartDate<settings.EndDate,'From must be earlier than To.');
 assert(ismember(settings.Sampling,{'Friday values','Weekly averages'}),'Unknown weekly sampling rule.');
 if ~isfield(settings,'RateRMSEWindowWeeks'), settings.RateRMSEWindowWeeks=52; end
+if ~isfield(settings,'RateTrainingWeeks'), settings.RateTrainingWeeks=260; end
+if ~isfield(settings,'ForecastRMSEWindowWeeks'), settings.ForecastRMSEWindowWeeks=52; end
 Delta=1/52;
 T=readtable(fullfile(dataDir,'DGS1MO.csv'),'TreatAsMissing',{'.','NA',''});
 T.Properties.VariableNames{1}='Date'; T.Date=datetime(T.Date);
@@ -48,6 +50,7 @@ model=struct('Settings',settings,'DataDir',dataDir,'Dates',weeks,'Rates',weeklyR
     'PricingComplete',false,'PricingMessage','Step 1 is ready. Fit pricing when you want to continue.');
 model.RateRMSE=1e4*sqrt(mean(residual.^2));
 model.RateRMSEHistory=weeklyVasicekRMSE(pairDates,residual,settings.RateRMSEWindowWeeks);
+model.RateForecast=rollingWeeklyVasicekRates(weeks,weeklyRate,settings.RateTrainingWeeks,settings.ForecastRMSEWindowWeeks);
 model.Parameters=table(["rbar";"theta";"sigma"],[rbar;theta;sigma], ...
     [rbar;theta/Delta;sigma/sqrt(Delta)], ...
     ["Annual rate; unchanged";"Speed / year (approx.)";"Shock / sqrt(year)"], ...

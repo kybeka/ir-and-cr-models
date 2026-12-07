@@ -32,6 +32,9 @@ for k=1:numel(files)
     if ~ismember('PricingEstimator',item.Properties.VariableNames)
         item.PricingEstimator=repmat("Not recorded",height(item),1);
     end
+    for name={'RateTrainingWeeks','ForecastRMSEWindowWeeks','ForecastWeeks','ForecastRMSE_bp','LastRateForecastRMSE_bp','UnstableRateWindows'}
+        if ~ismember(name{1},item.Properties.VariableNames), item.(name{1})=nan(height(item),1); end
+    end
     runs=[runs;item]; %#ok<AGROW>
 end
 if ~isempty(runs), runs=sortrows(runs,'RunID','descend'); end

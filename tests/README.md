@@ -1,5 +1,9 @@
 # Checking the MATLAB scripts
 
+Run `checkWeeklyVasicekForecasts` for **Estimation → Rolling forecasts**. It checks the regression against an independent calculation; known parameters and sigma; training/target dates; ten-week windows; missing weeks; unchanged forecasts when future data changes; unstable fits retained in the error score; the last-rate baseline on matching dates; and the latest unscored forecast. It also checks the embedded controls, unchanged pricing, plotted parameters, saved forecasts, older summaries and stale-input handling.
+
+The rolling-forecast checks, existing fitted-RMSE checks and weekly-sample checks passed on December 7, 2026. With 260 training observations and the saved Friday data, there are 1,059 scored next-week forecasts. Forecast RMSE is 14.2835 bp, versus 14.1576 bp for the last-rate rule on those same dates. This comparison does not show a forecasting improvement over that baseline.
+
 Run `checkWeeklyVasicekEstimators` for the Pricing estimator selector. It checks the WLS result against a general weighted least-squares solve, the residual-variance weights, exact-data limits, weighted nonlinear price fitting, ten-week windows without future-data use, keeping step 1 unchanged, formula and loss-plot updates, saved weights, and older runs without estimator metadata.
 
 The estimator checks, existing rolling checks, and existing dashboard checks passed on December 7, 2026. The default Plain OLS fit is unchanged. MATLAB code analysis reported no issues in the changed functions.

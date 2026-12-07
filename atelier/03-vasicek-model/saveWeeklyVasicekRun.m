@@ -37,6 +37,12 @@ summary.RateRMSE_bp=model.RateRMSE;
 summary.RateRMSEWindowWeeks=s.RateRMSEWindowWeeks;
 summary.PricingEstimator="Not fitted";
 if model.PricingComplete, summary.PricingEstimator=string(model.EstimatorMethod); end
+summary.RateTrainingWeeks=s.RateTrainingWeeks;
+summary.ForecastRMSEWindowWeeks=s.ForecastRMSEWindowWeeks;
+summary.ForecastWeeks=model.RateForecast.ScoredWeeks;
+summary.ForecastRMSE_bp=model.RateForecast.RMSE_bp;
+summary.LastRateForecastRMSE_bp=model.RateForecast.LastRateRMSE_bp;
+summary.UnstableRateWindows=model.RateForecast.UnstableWindows;
 writetable(summary,fullfile(staging,'summary.csv'));
 writetable(model.Parameters,fullfile(staging,'parameters.csv'));
 writetable(model.SampleAudit,fullfile(staging,'sample_audit.csv'));
@@ -48,6 +54,8 @@ regression=table(model.PairStart,model.PairDates,model.CurrentRate,model.NextRat
     'VariableNames',{'FromWeek','ToWeek','CurrentRate_decimal','NextRate_decimal','Fitted_decimal','Residual_decimal'});
 writetable(regression,fullfile(staging,'regression.csv'));
 writetable(model.RateRMSEHistory,fullfile(staging,'rate_rmse.csv'));
+writetable(model.RateForecast.Series,fullfile(staging,'rolling_rate_forecasts.csv'));
+writetable(model.RateForecast.RMSEHistory,fullfile(staging,'rate_forecast_rmse.csv'));
 sourceWeeks=NaT(0,1); sourceDays=NaT(0,1); sourceRates=zeros(0,1);
 for k=1:numel(model.Dates)
     rows=model.SourceRows{k};

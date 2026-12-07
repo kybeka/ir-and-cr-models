@@ -54,7 +54,12 @@ compareTab=uitab(tabs,'Title','Saved runs');
 premiumUI=weeklyVasicekPremiumPanel(premiumTab,@showPremiumCalculation,theme);
 
 %% Estimation: useful units first, followed by the exact values used in the equations.
-eg=uigridlayout(estTab,[2 3]); eg.ColumnWidth={350,'1x','1x'}; eg.RowHeight={'1x','1x'};
+estimationLayout=uigridlayout(estTab,[1 1]); estimationLayout.Padding=[0 0 0 0];
+estimationViews=uitabgroup(estimationLayout);
+sampleFitTab=uitab(estimationViews,'Title','Sample fit');
+forecastTab=uitab(estimationViews,'Title','Rolling forecasts');
+forecastUI=weeklyVasicekForecastPanel(forecastTab,@updateRateForecast,theme);
+eg=uigridlayout(sampleFitTab,[2 3]); eg.ColumnWidth={350,'1x','1x'}; eg.RowHeight={'1x','1x'};
 left=uigridlayout(eg,[5 1]); left.Layout.Row=[1 2]; left.RowHeight={80,180,120,25,'1x'};
 equation=uilabel(left,'WordWrap','on','FontSize',14,'Tag','vasicek-heading');
 readable=uitable(left,'ColumnEditable',false,'ColumnName',{'Estimate','Value'}, ...
@@ -185,6 +190,7 @@ ui=struct('Figure',fig,'ModelHost',modelHost,'Tabs',tabs,'From',from,'To',to,'Sa
     'LambdaTimeAxes',lambdaTimeAx,'LambdaFitAxes',lossAx,'DrawCalculation',@drawCalculation, ...
     'RateRMSEWindowWeeks',rmseWeeks,'RateRMSEAxes',rmseAx,'RateRMSESummary',rmseSummary, ...
     'RateErrorTabs',errorTabs,'RateRMSETab',rmseTab, ...
+    'EstimationViews',estimationViews,'SampleFitTab',sampleFitTab,'ForecastTab',forecastTab,'Forecast',forecastUI, ...
     'HistoryAxes',historyAx,'HistoryTabs',historyTabs,'YieldHistoryTab',yieldHistoryTab,'YieldRMSESummary',yieldRMSE, ...
     'PricingEstimator',pricingEstimator,'EstimatorNote',estimatorNote, ...
     'Estimate',@estimateRates,'FitPricing',@fitPricing,'Refit',@refit,'Save',@saveResults,'RefreshRuns',@refreshRuns);
@@ -199,6 +205,7 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
         settings=struct('StartDate',from.Value,'EndDate',to.Value,'Sampling',sampling.Value, ...
             'Objective',objective.Value,'Maturities',cellfun(@(s) sscanf(s,'%d'),matList.Value), ...
             'RollingLambda',rollingCheck.Value,'WindowWeeks',windowWeeks.Value,'RateRMSEWindowWeeks',rmseWeeks.Value, ...
+            'RateTrainingWeeks',forecastUI.TrainingWeeks.Value,'ForecastRMSEWindowWeeks',forecastUI.ErrorWeeks.Value, ...
             'PricingEstimator',pricingEstimator.Value);
     end
 
@@ -207,6 +214,7 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
         calcContext.Text='Inputs changed. Estimate rates again to update these calculations.';
         clearPricing('Dates or sampling changed. Estimate rates and fit pricing again to update these plots.');
         cla(rmseAx); rmseSummary.Text='Inputs changed. Estimate rates again to update RMSE.';
+        forecastUI.Clear('Inputs changed. Estimate rates again to update rolling forecasts.');
         saveButton.Enable='off'; priceButton.Enable='off';
     end
 
@@ -251,7 +259,7 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
                 'Weekly shock size (sigma)',sprintf('%.2f bp',1e4*model.sigma); ...
                 'Half-life',sprintf('%.2f years',model.HalfLifeYears); ...
                 'Sample average',sprintf('%.4f%%',100*model.SampleMean); ...
-                'Next-week rate RMSE',sprintf('%.2f bp',model.RateRMSE)};
+                'Fitted next-week RMSE',sprintf('%.2f bp',model.RateRMSE)};
             parameters.Data=[cellstr(model.Parameters.Parameter),cellstr(compose('%.7f',model.Parameters.WeeklyModel)), ...
                 cellstr(compose('%.7f',model.Parameters.AnnualEquivalent))];
             cla(rateAx); plot(rateAx,model.Dates,100*model.Rates,'Color',theme.Observed,'LineWidth',1.5);
@@ -264,6 +272,7 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
             cla(resAx); plot(resAx,model.PairDates,1e4*model.Residual,'Color',theme.Model); yline(resAx,0,':','Color',theme.Reference); grid(resAx,'on');
             title(resAx,'Weekly regression errors'); ylabel(resAx,'Error (bp)');
             drawRateRMSE;
+            forecastUI.Update(model);
             clearPricing(model.PricingMessage);
             dirty=false; modelHost.UserData=model;
             calculationStageChanged([],[]);
@@ -299,6 +308,18 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
                 model.RateRMSE,history.RMSE_bp(valid(end)),string(history.Week(valid(end)),'dd-MMM-yyyy'));
         end
         weeklyVasicekTheme(fig);
+    end
+
+    function updateRateForecast(~,~)
+        if isempty(estimate) || dirty, return; end
+        estimate.Settings.RateTrainingWeeks=forecastUI.TrainingWeeks.Value;
+        estimate.Settings.ForecastRMSEWindowWeeks=forecastUI.ErrorWeeks.Value;
+        estimate.RateForecast=rollingWeeklyVasicekRates(estimate.Dates,estimate.Rates, ...
+            forecastUI.TrainingWeeks.Value,forecastUI.ErrorWeeks.Value);
+        model.Settings.RateTrainingWeeks=estimate.Settings.RateTrainingWeeks;
+        model.Settings.ForecastRMSEWindowWeeks=estimate.Settings.ForecastRMSEWindowWeeks;
+        model.RateForecast=estimate.RateForecast;
+        modelHost.UserData=model; forecastUI.Update(model);
     end
 
     function clearPricing(message)
@@ -487,10 +508,13 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
                 model.Settings.Sampling,string(model.PricingComplete));
             original=tabs.SelectedTab; originalLambda=lambdaTabs.SelectedTab; originalErrors=errorTabs.SelectedTab;
             originalHistory=historyTabs.SelectedTab;
+            originalEstimation=estimationViews.SelectedTab;
             originalProject=[]; if embedded, originalProject=parent.Parent.SelectedTab; end
-            restore=onCleanup(@() restoreTab(original,originalLambda,originalErrors,originalHistory,originalProject));
+            restore=onCleanup(@() restoreTab(original,originalLambda,originalErrors,originalHistory,originalProject,originalEstimation));
+            estimationViews.SelectedTab=sampleFitTab;
             exportTab(estTab,fullfile(runDir,'estimation.png'));
             errorTabs.SelectedTab=rmseTab; exportTab(estTab,fullfile(runDir,'rate-rmse.png'));
+            estimationViews.SelectedTab=forecastTab; exportTab(estTab,fullfile(runDir,'rolling-rate-forecasts.png'));
             if model.PricingComplete
                 lambdaTabs.SelectedTab=lambdaTimeTab; historyTabs.SelectedTab=yieldHistoryTab;
                 exportTab(priceTab,fullfile(runDir,'pricing.png'));
@@ -530,10 +554,11 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
         pause(0.5);
     end
 
-    function restoreTab(tab,lambdaTab,errorTab,historyTab,projectTab)
+    function restoreTab(tab,lambdaTab,errorTab,historyTab,projectTab,estimationTab)
         if isvalid(fig)
             tabs.SelectedTab=tab; lambdaTabs.SelectedTab=lambdaTab;
             errorTabs.SelectedTab=errorTab; historyTabs.SelectedTab=historyTab;
+            estimationViews.SelectedTab=estimationTab;
             if embedded, parent.Parent.SelectedTab=projectTab; end
         end
     end
@@ -545,7 +570,8 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
                 runsTable.Data={}; title(compareAx,'Save a run to start comparing'); return;
             end
             display=savedRuns(:,{'Label','From','To','Sampling','Pairs','LongRun_pct','SampleMean_pct','GapClosed_pct_week', ...
-                'Shock_bp_week','HalfLife_years','RateRMSE_bp','Objective','PricingEstimator','Maturities_years','Lambda','LatestLambda','LambdaMode','WindowWeeks','PricingWeeks','YieldRMSE_bp'});
+                'Shock_bp_week','HalfLife_years','RateRMSE_bp','RateTrainingWeeks','ForecastWeeks','ForecastRMSE_bp', ...
+                'LastRateForecastRMSE_bp','Objective','PricingEstimator','Maturities_years','Lambda','LatestLambda','LambdaMode','WindowWeeks','PricingWeeks','YieldRMSE_bp'});
             display.From=string(display.From,'yyyy-MM-dd'); display.To=string(display.To,'yyyy-MM-dd');
             display.LongRun_pct=compose("%.2f",display.LongRun_pct);
             display.SampleMean_pct=compose("%.4f",display.SampleMean_pct);
@@ -555,6 +581,14 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
             display.HalfLife_years=compose("%.2f",display.HalfLife_years);
             display.RateRMSE_bp=compose("%.2f",display.RateRMSE_bp);
             display.RateRMSE_bp(isnan(savedRuns.RateRMSE_bp))="Not recorded";
+            for name={'RateTrainingWeeks','ForecastWeeks','ForecastRMSE_bp','LastRateForecastRMSE_bp'}
+                values=savedRuns.(name{1}); formatted=compose("%.2f",values);
+                if ismember(name{1},{'RateTrainingWeeks','ForecastWeeks'}), formatted=compose("%.0f",values); end
+                formatted(isnan(values))="Not recorded"; display.(name{1})=formatted;
+            end
+            noForecast=savedRuns.ForecastWeeks==0;
+            display.ForecastRMSE_bp(noForecast)="No forecasts";
+            display.LastRateForecastRMSE_bp(noForecast)="No forecasts";
             display.Lambda=compose("%.6f",display.Lambda);
             display.LatestLambda=compose("%.6f",display.LatestLambda);
             display.WindowWeeks=compose("%.0f",display.WindowWeeks);
@@ -565,8 +599,9 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
             display.YieldRMSE_bp(~savedRuns.PricingComplete)="Not fitted";
             runsTable.Data=display;
             runsTable.ColumnName={'Name','Rates from','Rates to','Sampling','Pairs','rbar %','Sample mean %','Gap %/wk','Shock bp/wk', ...
-                'Half-life yr','Rate RMSE bp','Fit to','Estimator','Maturities (years)','lambda ref.','Latest lambda','Lambda mode','Window weeks','Priced weeks','Yield RMSE bp'};
-            runsTable.ColumnWidth={140,95,95,120,55,70,110,90,105,85,110,90,105,135,100,100,100,100,100,110};
+                'Half-life yr','Fitted RMSE bp','Training weeks','Forecast weeks','Forecast RMSE bp','Last-rate RMSE bp', ...
+                'Fit to','Estimator','Maturities (years)','lambda ref.','Latest lambda','Lambda mode','Window weeks','Priced weeks','Yield RMSE bp'};
+            runsTable.ColumnWidth={140,95,95,120,55,70,110,90,105,85,115,110,115,135,135,90,105,135,100,100,100,100,100,110};
             labels=cellstr(savedRuns.Label+" | "+savedRuns.SavedAt);
             choosers={compareA,compareB};
             for chooserIndex=1:numel(choosers)

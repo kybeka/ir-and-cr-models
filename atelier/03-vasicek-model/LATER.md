@@ -1,6 +1,6 @@
 # Ideas to try later
 
-Personal exercises to return to after the current class work. These are notes, not implemented features.
+Personal exercises to return to after the current class work. The current-data rolling rate exercise is now available; the earlier historical sample remains an extension.
 
 ## Use a longer historical sample
 
@@ -8,12 +8,12 @@ Explore extending the interest-rate sample back to the 1950s, then compare the e
 
 Our DGS1MO 1-month series starts in 2001. Going further back needs another source or a different short-rate proxy. If we change the maturity or join different series, explain the change rather than treating it as the same dataset. The saved GSW yield curve data starts in 1961, so the current pricing comparison cannot cover the 1950s either.
 
-## Try rolling windows through the historical sample
+## Extend rolling windows to an earlier historical sample
 
-The suggested exercise was a rolling window through the historical data, up to the 2000s. Confirm the intended start/end dates and window length before implementing it.
+The dashboard now implements rolling rbar, theta and sigma, plus past-only next-week forecasts, on the saved 1-month data from 2001 onwards. See **Estimation → Rolling forecasts** in the [dashboard guide](DASHBOARD.md#rolling-rates-and-next-week-forecasts).
 
-Choose a fixed window length, estimate the model, move the window forward, and repeat. Plot `rbar`, `theta`, and `sigma` against each window's end date to see how sensitive they are to the period used. Keep this separate from an expanding window, which keeps the start date fixed and adds observations over time.
+The suggested earlier exercise runs through historical data up to the 2000s. It still needs an earlier short-rate source, the intended dates and a chosen window length. The existing rolling calculation can then be reused. It uses a fixed window, rather than an expanding window that keeps the start date fixed and adds observations.
 
-Start with the rate regression from step 1. If useful, later repeat the lambda fit and term-premium calculation for each window where matching yield data is available.
+Pricing still holds the main sample's rate parameters fixed. Refitting those rate parameters together with lambda and term premiums for each historical window remains a separate extension.
 
 Watch for missing weeks, very small theta, and windows that do not give a stable mean-reverting estimate. Keep and report those cases instead of silently dropping them. This exercise is more involved because the data choices, window alignment, and unstable estimates all need handling.
