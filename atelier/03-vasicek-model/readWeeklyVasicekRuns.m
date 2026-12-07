@@ -25,6 +25,9 @@ for k=1:numel(files)
     if ~ismember('SampleMean_pct',item.Properties.VariableNames)
         item.SampleMean_pct=nan(height(item),1);
     end
+    for name={'RateRMSE_bp','RateRMSEWindowWeeks'}
+        if ~ismember(name{1},item.Properties.VariableNames), item.(name{1})=nan(height(item),1); end
+    end
     runs=[runs;item]; %#ok<AGROW>
 end
 if ~isempty(runs), runs=sortrows(runs,'RunID','descend'); end

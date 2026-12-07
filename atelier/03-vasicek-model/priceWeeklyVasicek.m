@@ -7,6 +7,7 @@ validateattributes(tau,{'double'},{'integer','>=',1,'<=',30,'nonempty'});
 assert(ismember(settings.Objective,{'Yield errors','Price errors'}),'Unknown pricing objective.');
 if ~isfield(settings,'RollingLambda'), settings.RollingLambda=false; end
 if ~isfield(settings,'WindowWeeks'), settings.WindowWeeks=260; end
+settings.RateRMSEWindowWeeks=estimate.Settings.RateRMSEWindowWeeks;
 file=fullfile(dataDir,'feds200628.csv');
 assert(isfile(file),'GSW data is missing. Step 1 is still available.');
 lines=splitlines(fileread(file)); h=find(startsWith(strtrim(lines),'Date,'),1);

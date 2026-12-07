@@ -34,6 +34,24 @@ The main table uses readable units:
 | Weekly shock size, sigma | The standard deviation of the weekly error, in basis points. One basis point is 0.01 percentage point. |
 | Half-life | How many years it takes for half the gap toward rbar to disappear in this model. |
 | Sample average | The arithmetic mean of the selected weekly observations. It is shown separately from the fitted rbar. |
+| Next-week rate RMSE | The size of the fitted next-week rate errors, in basis points. Lower means a closer fit on the same sample. |
+
+### Rate RMSE and rolling windows
+
+In **Estimation → Rate RMSE**, the solid line shows RMSE over trailing windows of errors. Set **Error window (weeks)** to choose the length; it starts at 52 weeks. The dashed line is the whole sample's RMSE:
+
+```text
+error = actual next-week rate - fitted next-week rate
+RMSE in bp = 10,000 × sqrt(mean(error²))
+```
+
+Only complete windows of consecutive weekly errors are shown. Short windows at the start and windows crossing a missing week stay blank. If the window is longer than the sample, the full-sample value stays visible and the app explains why there is no rolling curve. **Weekly errors** still shows the individual errors.
+
+This is a rolling error summary of one fixed rate model. Changing the error window does not re-estimate rbar, theta or sigma, or change pricing. These are fits within the estimation sample; the coefficients used the whole selected sample, so this is not a test on unseen data. RMSE divides the squared-error sum by N; sigma divides by N - 2 to allow for the two fitted coefficients. They are slightly different measures.
+
+**Pricing → Rolling lambda** is separate: it refits lambda in each trailing pricing window. Rolling estimates of rbar, theta and sigma are still a later extension.
+
+New saved runs include the rate RMSE and window length in `summary.csv`, the full trailing series in `rate_rmse.csv`, and `rate-rmse.png`. Saved runs compares **Rate RMSE bp** separately from **Yield RMSE bp**. Older runs show **Not recorded** for rate RMSE.
 
 The 1-month maturity, weekly observation rule, and full sample date range are three different settings. This exercise uses a weekly step, Delta = 1/52. Fitting a monthly regression or smoothing over one month changes the model being estimated.
 

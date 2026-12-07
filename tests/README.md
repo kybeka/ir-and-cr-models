@@ -1,5 +1,9 @@
 # Checking the MATLAB scripts
 
+Run `checkWeeklyVasicekRMSE` for the Estimation tab's rate RMSE. Known errors check units, the difference from sigma, trailing windows, missing calendar weeks, and long windows. The dashboard checks that changing the error window preserves all fitted parameters and pricing, that plotted and saved values agree, that older saves still load, and that changing the sample clears the old RMSE plot.
+
+The RMSE, weekly sample, and rolling-lambda checks passed on December 7, 2026. MATLAB code analysis reported no issues in the changed model functions. The RMSE dashboard was rendered and visually checked. The default full-sample rate RMSE is 13.4954 bp; the final 52-week window is about 4.86 bp. These are errors within the fitted sample.
+
 All checks passed on November 17, 2026, using MATLAB R2026a Update 5 (26.1.0.3346908).
 
 The weekly 1-month-rate exercise has its own shorter check:

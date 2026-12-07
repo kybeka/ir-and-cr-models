@@ -33,6 +33,8 @@ if model.PricingComplete
     end
 end
 summary.SampleMean_pct=100*model.SampleMean;
+summary.RateRMSE_bp=model.RateRMSE;
+summary.RateRMSEWindowWeeks=s.RateRMSEWindowWeeks;
 writetable(summary,fullfile(staging,'summary.csv'));
 writetable(model.Parameters,fullfile(staging,'parameters.csv'));
 writetable(model.SampleAudit,fullfile(staging,'sample_audit.csv'));
@@ -43,6 +45,7 @@ writetable(weekly,fullfile(staging,'weekly_rates.csv'));
 regression=table(model.PairStart,model.PairDates,model.CurrentRate,model.NextRate,model.Fitted,model.Residual, ...
     'VariableNames',{'FromWeek','ToWeek','CurrentRate_decimal','NextRate_decimal','Fitted_decimal','Residual_decimal'});
 writetable(regression,fullfile(staging,'regression.csv'));
+writetable(model.RateRMSEHistory,fullfile(staging,'rate_rmse.csv'));
 sourceWeeks=NaT(0,1); sourceDays=NaT(0,1); sourceRates=zeros(0,1);
 for k=1:numel(model.Dates)
     rows=model.SourceRows{k};

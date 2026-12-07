@@ -35,7 +35,7 @@ premiumUI=weeklyVasicekPremiumPanel(premiumTab,@showPremiumCalculation);
 
 %% Estimation: useful units first, followed by the exact values used in the equations.
 eg=uigridlayout(estTab,[2 3]); eg.ColumnWidth={350,'1x','1x'}; eg.RowHeight={'1x','1x'};
-left=uigridlayout(eg,[5 1]); left.Layout.Row=[1 2]; left.RowHeight={80,155,120,25,'1x'};
+left=uigridlayout(eg,[5 1]); left.Layout.Row=[1 2]; left.RowHeight={80,180,120,25,'1x'};
 equation=uilabel(left,'WordWrap','on','FontSize',14);
 readable=uitable(left,'ColumnEditable',false,'ColumnName',{'Estimate','Value'}, ...
     'ColumnWidth',{195,120},'RowName',{});
@@ -49,7 +49,16 @@ parameters=uitable(left,'ColumnEditable',false,'ColumnName',{'Name','Weekly','An
     'rbar is already an annual rate. Annual theta = weekly theta x 52; annual sigma = weekly sigma x sqrt(52). Pricing uses the weekly values.');
 rateAx=uiaxes(eg); rateAx.Layout.Row=1; rateAx.Layout.Column=[2 3];
 regAx=uiaxes(eg); regAx.Layout.Row=2; regAx.Layout.Column=2;
-resAx=uiaxes(eg); resAx.Layout.Row=2; resAx.Layout.Column=3;
+errorTabs=uitabgroup(eg); errorTabs.Layout.Row=2; errorTabs.Layout.Column=3;
+rmseTab=uitab(errorTabs,'Title','Rate RMSE'); residualTab=uitab(errorTabs,'Title','Weekly errors');
+residualGrid=uigridlayout(residualTab,[1 1]); resAx=uiaxes(residualGrid);
+rmseGrid=uigridlayout(rmseTab,[4 1]); rmseGrid.RowHeight={28,38,'1x',38};
+rmseControls=uigridlayout(rmseGrid,[1 2]); rmseControls.Padding=[0 0 0 0];
+uilabel(rmseControls,'Text','Error window (weeks)');
+rmseWeeks=uispinner(rmseControls,'Value',52,'Limits',[2 5200],'Step',1,'RoundFractionalValues','on', ...
+    'ValueChangedFcn',@updateRateRMSE,'Tooltip','Trailing errors from the fixed sample fit. This does not refit the rate parameters.');
+rmseSummary=uilabel(rmseGrid,'WordWrap','on'); rmseAx=uiaxes(rmseGrid);
+uilabel(rmseGrid,'WordWrap','on','Text','RMSE = sqrt(mean(error^2)). These are errors within the fitted sample, not forecasts on new data.');
 
 %% Pricing: averages, individual weeks and errors all use the same matched dates.
 pg=uigridlayout(priceTab,[3 3]); pg.ColumnWidth={350,'1x','1x'}; pg.RowHeight={32,'1x','1x'};
@@ -138,19 +147,22 @@ ui=struct('Figure',fig,'Tabs',tabs,'From',from,'To',to,'Sampling',sampling,'Obje
     'CalculationMaturity',calcMaturity,'CalculationStep',calcStep,'CalculationContext',calcContext, ...
     'RollingLambda',rollingCheck,'WindowWeeks',windowWeeks,'LambdaChoice',lambdaChoice,'LambdaTabs',lambdaTabs, ...
     'LambdaTimeAxes',lambdaTimeAx,'LambdaFitAxes',lossAx,'DrawCalculation',@drawCalculation, ...
+    'RateRMSEWindowWeeks',rmseWeeks,'RateRMSEAxes',rmseAx,'RateRMSESummary',rmseSummary, ...
+    'RateErrorTabs',errorTabs,'RateRMSETab',rmseTab, ...
     'Estimate',@estimateRates,'FitPricing',@fitPricing,'Refit',@refit,'Save',@saveResults,'RefreshRuns',@refreshRuns);
 refreshRuns([],[]); refit([],[]);
 
     function settings=readSettings
         settings=struct('StartDate',from.Value,'EndDate',to.Value,'Sampling',sampling.Value, ...
             'Objective',objective.Value,'Maturities',cellfun(@(s) sscanf(s,'%d'),matList.Value), ...
-            'RollingLambda',rollingCheck.Value,'WindowWeeks',windowWeeks.Value);
+            'RollingLambda',rollingCheck.Value,'WindowWeeks',windowWeeks.Value,'RateRMSEWindowWeeks',rmseWeeks.Value);
     end
 
     function markDirty(~,~)
         dirty=true; status.Text='Dates or sampling changed. Press 1. Estimate rates, then 2. Fit pricing.';
         calcContext.Text='Inputs changed. Estimate rates again to update these calculations.';
         premiumUI.Clear('Dates or sampling changed. Estimate rates and fit pricing again to update the premium.');
+        cla(rmseAx); rmseSummary.Text='Inputs changed. Estimate rates again to update RMSE.';
         saveButton.Enable='off'; priceButton.Enable='off';
     end
 
@@ -180,7 +192,8 @@ refreshRuns([],[]); refit([],[]);
                 'Gap closed each week (theta)',sprintf('%.3f%%',100*model.theta); ...
                 'Weekly shock size (sigma)',sprintf('%.2f bp',1e4*model.sigma); ...
                 'Half-life',sprintf('%.2f years',model.HalfLifeYears); ...
-                'Sample average',sprintf('%.4f%%',100*model.SampleMean)};
+                'Sample average',sprintf('%.4f%%',100*model.SampleMean); ...
+                'Next-week rate RMSE',sprintf('%.2f bp',model.RateRMSE)};
             parameters.Data=[cellstr(model.Parameters.Parameter),cellstr(compose('%.7f',model.Parameters.WeeklyModel)), ...
                 cellstr(compose('%.7f',model.Parameters.AnnualEquivalent))];
             cla(rateAx); plot(rateAx,model.Dates,100*model.Rates,'LineWidth',1.2);
@@ -192,6 +205,7 @@ refreshRuns([],[]); refit([],[]);
             title(regAx,'Weekly change vs starting rate'); xlabel(regAx,'Starting rate (%)'); ylabel(regAx,'Change (bp)');
             cla(resAx); plot(resAx,model.PairDates,1e4*model.Residual); yline(resAx,0,':'); grid(resAx,'on');
             title(resAx,'Weekly regression errors'); ylabel(resAx,'Error (bp)');
+            drawRateRMSE;
             clearPricing(model.PricingMessage);
             dirty=false; fig.UserData=model;
             calculationStageChanged([],[]);
@@ -203,6 +217,29 @@ refreshRuns([],[]); refit([],[]);
             status.Text=['Estimate not updated: ',err.message];
         end
         estimateButton.Enable='on'; drawnow;
+    end
+
+    function updateRateRMSE(~,~)
+        if isempty(estimate) || dirty, return; end
+        estimate.Settings.RateRMSEWindowWeeks=rmseWeeks.Value;
+        estimate.RateRMSEHistory=weeklyVasicekRMSE(estimate.PairDates,estimate.Residual,rmseWeeks.Value);
+        model.Settings.RateRMSEWindowWeeks=rmseWeeks.Value;
+        model.RateRMSEHistory=estimate.RateRMSEHistory;
+        fig.UserData=model; drawRateRMSE;
+    end
+
+    function drawRateRMSE
+        history=model.RateRMSEHistory; valid=find(~isnan(history.RMSE_bp));
+        cla(rmseAx); plot(rmseAx,history.Week,history.RMSE_bp,'LineWidth',1.3);
+        yline(rmseAx,model.RateRMSE,'--','Full sample','LabelHorizontalAlignment','left');
+        grid(rmseAx,'on'); ylabel(rmseAx,'Rate RMSE (bp)');
+        title(rmseAx,sprintf('%d-week trailing RMSE | fixed rate model',rmseWeeks.Value));
+        if isempty(valid)
+            rmseSummary.Text=sprintf('Full sample: %.2f bp. No complete %d-week error window.',model.RateRMSE,rmseWeeks.Value);
+        else
+            rmseSummary.Text=sprintf('Full sample: %.2f bp | latest complete window: %.2f bp (%s)', ...
+                model.RateRMSE,history.RMSE_bp(valid(end)),string(history.Week(valid(end)),'dd-MMM-yyyy'));
+        end
     end
 
     function clearPricing(message)
@@ -373,9 +410,10 @@ refreshRuns([],[]); refit([],[]);
             status.Text=sprintf('Run: %s | %s to %s | %s | rates estimated; pricing fitted: %s', ...
                 runName.Value,string(model.Dates(1),'dd-MMM-yyyy'),string(model.Dates(end),'dd-MMM-yyyy'), ...
                 model.Settings.Sampling,string(model.PricingComplete));
-            original=tabs.SelectedTab; originalLambda=lambdaTabs.SelectedTab;
-            restore=onCleanup(@() restoreTab(original,originalLambda));
+            original=tabs.SelectedTab; originalLambda=lambdaTabs.SelectedTab; originalErrors=errorTabs.SelectedTab;
+            restore=onCleanup(@() restoreTab(original,originalLambda,originalErrors));
             tabs.SelectedTab=estTab; drawnow; exportapp(fig,fullfile(runDir,'estimation.png'));
+            errorTabs.SelectedTab=rmseTab; drawnow; exportapp(fig,fullfile(runDir,'rate-rmse.png'));
             if model.PricingComplete
                 tabs.SelectedTab=priceTab; drawnow; exportapp(fig,fullfile(runDir,'pricing.png'));
                 if model.Settings.RollingLambda
@@ -398,8 +436,8 @@ refreshRuns([],[]); refit([],[]);
         saveButton.Enable='on';
     end
 
-    function restoreTab(tab,lambdaTab)
-        if isvalid(fig), tabs.SelectedTab=tab; lambdaTabs.SelectedTab=lambdaTab; end
+    function restoreTab(tab,lambdaTab,errorTab)
+        if isvalid(fig), tabs.SelectedTab=tab; lambdaTabs.SelectedTab=lambdaTab; errorTabs.SelectedTab=errorTab; end
     end
 
     function refreshRuns(~,~)
@@ -409,7 +447,7 @@ refreshRuns([],[]); refit([],[]);
                 runsTable.Data={}; title(compareAx,'Save a run to start comparing'); return;
             end
             display=savedRuns(:,{'Label','From','To','Sampling','Pairs','LongRun_pct','SampleMean_pct','GapClosed_pct_week', ...
-                'Shock_bp_week','HalfLife_years','Objective','Maturities_years','Lambda','LatestLambda','LambdaMode','WindowWeeks','PricingWeeks','YieldRMSE_bp'});
+                'Shock_bp_week','HalfLife_years','RateRMSE_bp','Objective','Maturities_years','Lambda','LatestLambda','LambdaMode','WindowWeeks','PricingWeeks','YieldRMSE_bp'});
             display.From=string(display.From,'yyyy-MM-dd'); display.To=string(display.To,'yyyy-MM-dd');
             display.LongRun_pct=compose("%.2f",display.LongRun_pct);
             display.SampleMean_pct=compose("%.4f",display.SampleMean_pct);
@@ -417,6 +455,8 @@ refreshRuns([],[]); refit([],[]);
             display.GapClosed_pct_week=compose("%.3f",display.GapClosed_pct_week);
             display.Shock_bp_week=compose("%.2f",display.Shock_bp_week);
             display.HalfLife_years=compose("%.2f",display.HalfLife_years);
+            display.RateRMSE_bp=compose("%.2f",display.RateRMSE_bp);
+            display.RateRMSE_bp(isnan(savedRuns.RateRMSE_bp))="Not recorded";
             display.Lambda=compose("%.6f",display.Lambda);
             display.LatestLambda=compose("%.6f",display.LatestLambda);
             display.WindowWeeks=compose("%.0f",display.WindowWeeks);
@@ -427,8 +467,8 @@ refreshRuns([],[]); refit([],[]);
             display.YieldRMSE_bp(~savedRuns.PricingComplete)="Not fitted";
             runsTable.Data=display;
             runsTable.ColumnName={'Name','Rates from','Rates to','Sampling','Pairs','rbar %','Sample mean %','Gap %/wk','Shock bp/wk', ...
-                'Half-life yr','Fit to','Maturities (years)','lambda ref.','Latest lambda','Lambda mode','Window weeks','Priced weeks','RMSE bp'};
-            runsTable.ColumnWidth={140,95,95,120,55,70,110,90,105,85,90,135,100,100,100,100,100,100};
+                'Half-life yr','Rate RMSE bp','Fit to','Maturities (years)','lambda ref.','Latest lambda','Lambda mode','Window weeks','Priced weeks','Yield RMSE bp'};
+            runsTable.ColumnWidth={140,95,95,120,55,70,110,90,105,85,110,90,135,100,100,100,100,100,110};
             labels=cellstr(savedRuns.Label+" | "+savedRuns.SavedAt);
             choosers={compareA,compareB};
             for chooserIndex=1:numel(choosers)

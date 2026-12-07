@@ -19,10 +19,11 @@ if strcmp(stage,'Estimation')
     blocks(3).Values=sprintf('%.8f / %.8f = %.8f\nLong-run annual rate: %.4f%%\nPlain sample average: %.4f%%', ...
         model.a,model.theta,model.rbar,100*model.rbar,100*model.SampleMean);
     blocks(3).Note='Rbar is the regression-based long-run rate, not the plain sample average. It is already annualized. Small theta makes this ratio sensitive.';
-    blocks(4).Title='4. Find the weekly shock size';
-    blocks(4).Formula={'$e_{t+1}=r_{t+1}-\widehat{r}_{t+1}$';'$\widehat{\sigma}=\sqrt{\frac{\sum e_{t+1}^{\,2}}{N-2}}$'};
-    blocks(4).Values=sprintf('Sum of squared errors: %.9g\nN - 2 = %d - 2 = %d\nSquare root: %.8f = %.2f bp',sse,N,N-2,model.sigma,1e4*model.sigma);
-    blocks(4).Note='We estimated two coefficients, so the denominator is N - 2. Sigma is the square root of the variance, not the variance itself.';
+    blocks(4).Title='4. Measure shocks and fitting errors';
+    blocks(4).Formula={'$e_{t+1}=r_{t+1}-\widehat{r}_{t+1}$';'$\widehat{\sigma}=\sqrt{\frac{\sum e_{t+1}^{\,2}}{N-2}}$'; ...
+        '$\mathrm{RMSE}=\sqrt{\frac{\sum e_{t+1}^{\,2}}{N}}$'};
+    blocks(4).Values=sprintf('Sum of squared errors: %.9g | N = %d\nSigma: %.2f bp (divide by N - 2)\nRate RMSE: %.2f bp (divide by N)',sse,N,1e4*model.sigma,model.RateRMSE);
+    blocks(4).Note='Sigma adjusts for two estimated coefficients. RMSE measures the fit error without that adjustment. Both use the same weekly errors.';
     example.Context=sprintf('Equation (3) | example pair: %s to %s | rates in the arithmetic are decimals (0.01 = 1%%).', ...
         string(model.PairStart(index),'dd-MMM-yyyy'),string(model.PairDates(index),'dd-MMM-yyyy'));
     example.Numbers=struct('SSE',sse,'N',N,'PredictedRate',model.Fitted(index),'Residual',model.Residual(index));

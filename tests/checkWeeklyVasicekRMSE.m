@@ -1,0 +1,53 @@
+function checkWeeklyVasicekRMSE
+% Known errors distinguish RMSE from sigma and verify complete calendar windows.
+root=fileparts(fileparts(mfilename('fullpath'))); modelDir=fullfile(root,'atelier','03-vasicek-model');
+addpath(modelDir); cleanup=onCleanup(@() rmpath(modelDir));
+dates=datetime(2020,1,3)+calweeks((0:7)'); errors=[1;2;3;4;5;6;7;8]/1e4;
+h=weeklyVasicekRMSE(dates,errors,3);
+assert(all(isnan(h.RMSE_bp(1:2))));
+assert(abs(h.RMSE_bp(3)-sqrt(14/3))<1e-12);
+assert(h.WindowStart(3)==dates(1) && h.ErrorsInWindow(3)==3);
+changed=errors; changed(5:end)=10;
+other=weeklyVasicekRMSE(dates,changed,3);
+assert(isequaln(other.RMSE_bp(1:4),h.RMSE_bp(1:4)));
+keep=[1:3 5:8]; gap=weeklyVasicekRMSE(dates(keep),errors(keep),3);
+assert(all(isnan(gap.RMSE_bp(4:5))) && isfinite(gap.RMSE_bp(6)));
+long=weeklyVasicekRMSE(dates,errors,20); assert(all(isnan(long.RMSE_bp)));
+settings=struct('StartDate',datetime(2001,8,3),'EndDate',datetime(2026,11,6), ...
+    'Sampling','Friday values','Objective','Yield errors','Maturities',1:10);
+m=estimateWeeklyVasicek(fullfile(root,'data','raw'),settings);
+assert(abs(m.RateRMSE-sqrt(mean((1e4*(m.NextRate-m.Fitted)).^2)))<1e-12);
+assert(abs(m.RateRMSE-1e4*m.sigma*sqrt((numel(m.Residual)-2)/numel(m.Residual)))<1e-12);
+assert(sum(isfinite(m.RateRMSEHistory.RMSE_bp))==numel(m.Residual)-51);
+out=tempname; mkdir(out); remove=onCleanup(@() rmdir(out,'s'));
+ui=WeeklyVasicekDashboard(fullfile(root,'data','raw'),out); closeUI=onCleanup(@() delete(ui.Figure));
+before=ui.Figure.UserData;
+ui.RateRMSEWindowWeeks.Value=26;
+feval(ui.RateRMSEWindowWeeks.ValueChangedFcn,ui.RateRMSEWindowWeeks,[]);
+after=ui.Figure.UserData;
+assert(before.theta==after.theta && before.rbar==after.rbar && before.sigma==after.sigma);
+assert(before.lambda==after.lambda && after.PricingComplete);
+assert(after.Settings.RateRMSEWindowWeeks==26);
+line=findobj(ui.RateRMSEAxes,'Type','line');
+assert(any(arrayfun(@(p) isequaln(p.YData(:),after.RateRMSEHistory.RMSE_bp),line)));
+assert(contains(ui.RateRMSESummary.Text,'Full sample'));
+assert(strcmp(ui.ReadableParameters.Data{6,2},sprintf('%.2f bp',m.RateRMSE)));
+ui.Save([],[]); assert(~contains(ui.Status.Text,'Save did not finish'),ui.Status.Text);
+saved=getappdata(ui.Figure,'LastSavedRun');
+csv=readtable(fullfile(saved,'rate_rmse.csv'));
+valid=isfinite(after.RateRMSEHistory.RMSE_bp);
+assert(isequal(isnan(csv.RMSE_bp),~valid));
+assert(max(abs(csv.RMSE_bp(valid)-after.RateRMSEHistory.RMSE_bp(valid)))<1e-10);
+assert(isfile(fullfile(saved,'rate-rmse.png')));
+runs=readWeeklyVasicekRuns(out);
+assert(runs.RateRMSEWindowWeeks==26 && abs(runs.RateRMSE_bp-m.RateRMSE)<1e-10);
+legacy=readtable(fullfile(saved,'summary.csv')); legacy(:,{'RateRMSE_bp','RateRMSEWindowWeeks'})=[];
+folder=fullfile(out,'legacy'); mkdir(folder); writetable(legacy,fullfile(folder,'summary.csv'));
+runs=readWeeklyVasicekRuns(out); assert(height(runs)==2 && sum(isnan(runs.RateRMSE_bp))==1);
+ui.RateRMSEWindowWeeks.Value=5200;
+feval(ui.RateRMSEWindowWeeks.ValueChangedFcn,ui.RateRMSEWindowWeeks,[]);
+assert(contains(ui.RateRMSESummary.Text,'No complete'));
+ui.From.Value=datetime(2005,1,1); feval(ui.From.ValueChangedFcn,ui.From,[]);
+assert(isempty(ui.RateRMSEAxes.Children) && contains(ui.RateRMSESummary.Text,'Inputs changed'));
+fprintf('PASS: rate RMSE units, sigma distinction, trailing windows, gaps, fixed parameters, UI, exports and older runs\n');
+end
