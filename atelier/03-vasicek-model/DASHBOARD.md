@@ -29,6 +29,8 @@ The date controls select Friday-labelled weekly observations. Weekly values are 
 
 Missing weeks are skipped, and a two-week gap is never treated as a one-week regression pair. The status line shows the actual fitted week labels; source dates and day counts are kept in the saved results.
 
+The step 1 header renders the weekly Vasicek equation with mathematical subscripts and symbols. The fitted equation beneath it uses the current estimates; the sample count is shown separately below.
+
 The main table uses readable units:
 
 | Estimate | How to read it |
