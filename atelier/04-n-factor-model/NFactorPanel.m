@@ -6,10 +6,20 @@ status=uilabel(root,'Text','N-Factor | No fitted model yet. Start with VAR estim
 tabs=uitabgroup(root);
 estimation=uitab(tabs,'Title','Estimation'); pricing=uitab(tabs,'Title','Pricing');
 premium=uitab(tabs,'Title','Term premium'); volatility=uitab(tabs,'Title','Volatility');
-stage(estimation,'1. Estimate the factor dynamics', ...
+[estimationLayout,estimationDescription]=stage(estimation,'1. Estimate the factor dynamics', ...
     {'$X_{t+1}=A+B X_t+u_{t+1}$';'$u_{t+1}\sim\mathcal{N}(0,\Omega)$'}, ...
     ['Awaiting a VAR fit. Estimate A, B and the shock covariance, then inspect B''s eigenvalues, decomposition and stability. ', ...
     'Work with the first principal component, then add the second and third as the class progresses.']);
+waitingDescription=estimationDescription.Text;
+transitionControls=uigridlayout(estimationLayout,[3 1]); transitionControls.Layout.Row=4;
+transitionControls.RowHeight={32,64,'1x'}; transitionControls.Padding=[0 0 0 0];
+capCheck=uicheckbox(transitionControls,'Text','Post-fit cap: move eigenvalues with magnitude > 1 to 0.95', ...
+    'Value',true,'ValueChangedFcn',@capChanged);
+transitionDetail=uilabel(transitionControls,'WordWrap','on');
+transitionTable=uitable(transitionControls,'ColumnName', ...
+    {'Original eigenvalue','Original magnitude','Applied eigenvalue','Applied magnitude','Changed'}, ...
+    'ColumnWidth',{170,160,170,160,90},'ColumnEditable',false,'RowName',{},'Visible','off');
+originalTransition=[];
 stage(pricing,'2. Fit bond prices and yields', ...
     {'$\log P_t(n)=a_n+B_n^{\top}X_t$';'$y_t(n)=-\frac{a_n+B_n^{\top}X_t}{n\Delta}$'}, ...
     ['Awaiting the factor estimates and pricing fit. B_n is the bond-loading vector for maturity n; ', ...
@@ -40,8 +50,42 @@ uilabel(right,'WordWrap','on','Text', ...
     'The number of factors alone does not determine whether volatility changes over time; the constant-covariance assumption does.']);
 ui=struct('Tabs',tabs,'EstimationTab',estimation,'PricingTab',pricing,'PremiumTab',premium, ...
     'VolatilityTab',volatility,'Status',status,'VolatilityAxes',ax,'VolatilityTable',values, ...
-    'VolatilityDetail',detail,'UpdateVolatility',@updateVolatility,'ClearVolatility',@clearVolatility);
-clearVolatility;
+    'VolatilityDetail',detail,'UpdateVolatility',@updateVolatility,'ClearVolatility',@clearVolatility, ...
+    'CapEigenvalues',capCheck,'TransitionDetail',transitionDetail,'TransitionTable',transitionTable, ...
+    'PrepareTransition',@prepareTransition,'ClearTransition',@clearTransition);
+clearTransition;
+
+    function result=prepareTransition(B)
+        % The fitting step uses result.B; retain the supplied estimate separately.
+        candidate=capVAR1Eigenvalues(B,.95,capCheck.Value);
+        originalTransition=candidate.OriginalB;
+        clearVolatility;
+        estimation.UserData=candidate; result=candidate;
+        estimationDescription.Text='Transition matrix supplied. The original and applied matrices are retained separately; compare their eigenvalues and stability below.';
+        changes=candidate.EigenvalueChanges;
+        transitionTable.Data=[rootText(changes.OriginalEigenvalue),cellstr(compose('%.6f',changes.OriginalModulus)), ...
+            rootText(changes.AppliedEigenvalue),cellstr(compose('%.6f',changes.AppliedModulus)),num2cell(changes.Changed)];
+        transitionTable.Visible='on';
+        transitionDetail.Text=sprintf('Original: %s (radius %.6f) | Applied: %s (radius %.6f) | %d roots changed.\n%s', ...
+            candidate.Original.Stability,candidate.Original.SpectralRadius,candidate.Applied.Stability, ...
+            candidate.Applied.SpectralRadius,candidate.ChangedCount,candidate.Note);
+        status.Text='N-Factor | Transition matrix prepared. Refit pricing for the applied matrix.';
+    end
+
+    function capChanged(~,~)
+        if isempty(originalTransition)
+            transitionDetail.Text='No fitted B yet. This setting applies after VAR estimation; the original matrix will be retained.';
+        else
+            prepareTransition(originalTransition);
+        end
+    end
+
+    function clearTransition
+        originalTransition=[]; estimation.UserData=[]; transitionTable.Data={}; transitionTable.Visible='off';
+        estimationDescription.Text=waitingDescription;
+        transitionDetail.Text='No fitted B yet. The cap setting applies to the next VAR fit. Original and applied eigenvalues will be shown here.';
+        clearVolatility;
+    end
 
     function updateVolatility(bondLoadings,innovationCovariance,maturityYears,Delta)
         validateattributes(Delta,{'numeric'},{'scalar','real','finite','positive'});
@@ -70,12 +114,23 @@ clearVolatility;
     end
 end
 
-function stage(parent,title,formulas,description)
+function [layout,descriptionLabel]=stage(parent,title,formulas,description)
 layout=uigridlayout(parent,[4 1]); layout.RowHeight={36,148,90,'1x'}; layout.Padding=[24 20 24 20];
 uilabel(layout,'Text',title,'FontSize',20,'Tag','vasicek-heading');
 equations=uigridlayout(layout,[numel(formulas) 1]); equations.Padding=[0 0 0 0];
 for k=1:numel(formulas)
     uilabel(equations,'Text',formulas{k},'Interpreter','latex','FontSize',22,'Tag','vasicek-formula');
 end
-uilabel(layout,'Text',description,'WordWrap','on','FontSize',14,'VerticalAlignment','top');
+descriptionLabel=uilabel(layout,'Text',description,'WordWrap','on','FontSize',14,'VerticalAlignment','top');
+end
+
+function text=rootText(values)
+text=cell(numel(values),1);
+for k=1:numel(values)
+    if abs(imag(values(k)))<1e-12
+        text{k}=sprintf('%.6f',real(values(k)));
+    else
+        text{k}=sprintf('%.6f%+.6fi',real(values(k)),imag(values(k)));
+    end
+end
 end

@@ -1,5 +1,9 @@
 # Checking the MATLAB scripts
 
+Run `checkVAR1EigenvalueCap` for the optional cap on the VAR transition matrix. It checks the strict magnitude-above-1 rule, unchanged stable and exact-unit roots, negative and complex roots, rebuilding B from its eigenvectors, the Schur fallback, the original/applied audit trail, and the dashboard toggle. Changing the cap also clears stale volatility results. These checks use known matrices, not an estimated course model.
+
+The cap checks and the existing transition and volatility checks passed in MATLAB R2026a on December 7, 2026. Code analysis reported no issues in the cap function, updated panel, or cap checks.
+
 Run `checkNFactorVolatility` for the four N-Factor stages and the volatility calculation. Known parameters check the full covariance, maturity scaling, the one-step short-rate limit, invariance to a change of factor basis, invalid covariances, the empty initial plot, and plot/table updates when pricing coefficients are supplied. These are mathematical and UI checks, not an N-Factor fit to the course data.
 
 These checks passed in MATLAB R2026a on December 7, 2026. MATLAB code analysis reported no issues in the new functions or the updated course launcher.

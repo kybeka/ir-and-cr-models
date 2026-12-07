@@ -64,6 +64,23 @@ The helper checks the eigenvector condition number and the reconstruction error.
 
 Use the fitted VAR transition matrix B here, not the PCA loading matrix or covariance matrix. Selecting the actual state vector and aligning its dates and frequency remain part of the VAR estimation step.
 
+### Optional cap after fitting
+
+The Estimation tab starts with **Post-fit cap** checked. It moves each eigenvalue with magnitude **strictly above 1** to magnitude **0.95**. Negative roots keep their sign; complex roots keep their angle. Roots already below 1 stay unchanged, including 0.98. A root exactly at 1 also stays unchanged and still fails the strict stability check. This rule applies to the VAR transition matrix, not the PCA covariance eigenvalues.
+
+```matlab
+adjustment = capVAR1Eigenvalues(B);
+B_for_pricing = adjustment.B;
+adjustment.OriginalB
+adjustment.Original.Stability
+adjustment.Applied.Stability
+adjustment.EigenvalueChanges
+```
+
+The result keeps the original estimate, the applied matrix, and both sets of diagnostics. With a usable eigenvector basis, it replaces the selected diagonal entries in D and rebuilds B. Otherwise it adjusts real Schur blocks, keeping complex pairs together. The cap is a chosen adjustment after fitting; it does not show that the original fit was stable. It changes only B, without refitting the intercept or shock covariance. Before using it in a fitted model, recalculate residual and fit diagnostics for the adjusted coefficients.
+
+The future VAR fit can call `adjustment = ui.NFactor.PrepareTransition(B)` and use `adjustment.B` for the next stage. The dashboard then shows the original and applied eigenvalues and stability results. Turning the checkbox off restores the original B; turning it on reapplies the rule to that original matrix. Either change clears any old volatility curve, which needs fresh pricing coefficients. `ui.NFactor.ClearTransition()` clears the supplied matrix and its downstream curve. These controls do not estimate a VAR from the course data.
+
 ## N-Factor: four stages and volatility
 
 The nested tabs follow **Estimation → Pricing → Term premium → Volatility**. The first three show the equations for their stages and explain which fits are still needed. Volatility has a maturity-curve plot and table, initially empty because no N-Factor pricing model has been fitted. No example curve is displayed as a course-data result.
