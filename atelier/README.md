@@ -1,6 +1,6 @@
 # Using the atelier scripts
 
-For one window covering the project, launch [CourseDashboard.m](CourseDashboard.m). The [course dashboard guide](COURSE_DASHBOARD.md) explains PCA, the nested Vasicek stages, and the two sections prepared for later class work.
+For one window covering the project, launch [CourseDashboard.m](CourseDashboard.m). The [course dashboard guide](COURSE_DASHBOARD.md) explains PCA, the nested Vasicek stages, and N-Factor estimation. Stochastic Volatility is prepared for later class work.
 
 ```matlab
 addpath('atelier');
@@ -59,6 +59,14 @@ Open [VasicekCalibration.m](03-vasicek-model/VasicekCalibration.m).
 The Vasicek model assumes the short-term interest rate tends to move back towards a long-run average. The script estimates the model from the data, then compares its predicted yields with the observed yields.
 
 The last window lets you switch between the parameters from the slides and those estimated from the data. You can also edit the values yourself. Results are saved to `results/generated/vasicek/`.
+
+## 4. N-Factor: model how the PCA factors move
+
+Open the course dashboard and select **N-Factor → Estimation**. Press **Estimate PCA + VAR** to fit the default state: the 1-month short rate and PC1. Select two or three principal components to add PC2 and PC3.
+
+The calculation estimates the intercept A, the transition matrix B, and the full shock covariance Omega. The results show their units, fitted values, residuals, B's eigenvalues and its decomposition. **Sample dates** records the actual days used. The weekly setting recalculates PCA from matched weekly yield observations.
+
+**Save estimates** keeps the aligned data, PCA basis, original OLS fit and applied fit together. N-Factor bond pricing and the term premium are the next stages; they still need their own calibration. See the [detailed guide](COURSE_DASHBOARD.md#n-factor-estimate-pca-and-var).
 
 ## A few things to know
 

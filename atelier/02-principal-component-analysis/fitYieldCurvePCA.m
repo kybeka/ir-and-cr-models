@@ -29,20 +29,10 @@ C=monthly(:,ids); C=C(C.Properties.RowTimes>=from & C.Properties.RowTimes<=to,:)
 dates=C.Properties.RowTimes; levels=C{:,:}; Y=levels;
 if settings.UseChanges, Y=diff(Y); dates=dates(2:end); end
 assert(size(Y,1)>=4,'Choose at least four usable monthly observations.');
-p=size(Y,2); K=settings.Components;
-validateattributes(K,{'numeric'},{'scalar','integer','>=',1,'<=',p});
-average=mean(Y,1); centered=Y-average; covariance=cov(centered);
-[A,L]=eig(covariance); [eigenvalues,order]=sort(diag(L),'descend'); A=A(:,order);
-assert(sum(eigenvalues)>0,'The selected data has no variation to explain.');
-% Eigenvector signs are arbitrary; keep the lecture script's sign convention.
-if sum(A(:,1))<0, A(:,1)=-A(:,1); end
-if A(1,2)<0, A(:,2)=-A(:,2); end
-if A(end,3)<0, A(:,3)=-A(:,3); end
-explained=eigenvalues/sum(eigenvalues); scores=centered*A;
-reconstructed=scores(:,1:K)*A(:,1:K)'+average;
+core=calculateYieldCurvePCA(Y,settings.Components);
 model=struct('Settings',settings,'Dates',dates,'Maturities',mats,'Labels',{labels}, ...
     'AvailableTo',availableTo,'Input',Y,'Levels',levels(end-size(Y,1)+1:end,:), ...
-    'Mean',average,'Covariance',covariance,'Loadings',A,'Eigenvalues',eigenvalues, ...
-    'Explained',explained,'Cumulative',cumsum(explained),'Scores',scores, ...
-    'Reconstructed',reconstructed,'RMSE_bp',100*sqrt(mean((Y-reconstructed).^2,1)));
+    'Mean',core.Mean,'Covariance',core.Covariance,'Loadings',core.Loadings,'Eigenvalues',core.Eigenvalues, ...
+    'Explained',core.Explained,'Cumulative',core.Cumulative,'Scores',core.Scores, ...
+    'Reconstructed',core.Reconstructed,'RMSE_bp',core.RMSE_bp);
 end

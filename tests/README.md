@@ -1,5 +1,13 @@
 # Checking the MATLAB scripts
 
+Run `checkVAR1Estimation` for the PCA-based model's VAR calculation. It compares A and B with a separate OLS solve for one, two and three states, checks the full residual covariance and its two normalizations, tests weekly and monthly gaps, and checks changes of state units and basis. It also checks that capping B refits the intercept, residuals and covariance, while keeping the original fit. Unstable or near-unit fits do not report a reliable stationary mean.
+
+Run `checkNFactorData` for the observations sent into PCA. Known files check matched Friday and month-end source days, missing periods, FRED monthly averages, the optional 1-month rate, units and PC expansion. It also checks the shared PCA calculation against known results and the existing monthly wrapper. No monthly scores are interpolated into weekly observations.
+
+The data, VAR, dashboard, cap and volatility checks passed in MATLAB R2026a on December 7, 2026. The combined-course checks also passed, including exact PCA agreement with the original script for GSW/FRED levels and changes. Code analysis reported no issues in the changed model and dashboard functions.
+
+Run `checkNFactorDashboard` for the full **N-Factor → Estimation** flow. It uses the course files to check the default `[short rate, PC1]` fit, expansion to PC3, PCs-only estimation, original/applied results, matrix display units, fitted-sample charts, monthly FRED, saved files, copying PCA settings and keeping the PCA topic unchanged. Pricing and term-premium calibration are not part of this check. The displayed RMSE is a sample-fit error, not an out-of-sample forecast score.
+
 Run `checkVAR1EigenvalueCap` for the optional cap on the VAR transition matrix. It checks the strict magnitude-above-1 rule, unchanged stable and exact-unit roots, negative and complex roots, rebuilding B from its eigenvectors, the Schur fallback, the original/applied audit trail, and the dashboard toggle. Changing the cap also clears stale volatility results. These checks use known matrices, not an estimated course model.
 
 The cap checks and the existing transition and volatility checks passed in MATLAB R2026a on December 7, 2026. Code analysis reported no issues in the cap function, updated panel, or cap checks.

@@ -14,9 +14,9 @@ tabs=uitabgroup(layout);
 pcaTab=uitab(tabs,'Title','PCA'); vasicekTab=uitab(tabs,'Title','Vasicek');
 svTab=uitab(tabs,'Title','Stochastic Volatility'); nFactorTab=uitab(tabs,'Title','N-Factor');
 placeholder(svTab,'Stochastic volatility','TODO');
-nFactor=NFactorPanel(nFactorTab);
 weeklyVasicekTheme(fig); drawnow;
 pca=YieldCurvePCAPanel(pcaTab,dataDir,fullfile(outputDir,'pca-dashboard','runs'));
+nFactor=NFactorPanel(nFactorTab,dataDir,fullfile(outputDir,'n-factor','runs'),pca);
 vasicek=WeeklyVasicekDashboard(dataDir,fullfile(outputDir,'vasicek-dashboard','runs'),vasicekTab);
 tabs.SelectedTab=pcaTab; weeklyVasicekTheme(fig);
 ui=struct('Figure',fig,'Tabs',tabs,'PCATab',pcaTab,'VasicekTab',vasicekTab, ...
