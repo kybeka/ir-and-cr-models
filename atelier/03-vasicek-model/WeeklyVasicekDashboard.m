@@ -3,8 +3,13 @@ function ui = WeeklyVasicekDashboard(dataDir,outputDir)
 root=fileparts(fileparts(fileparts(mfilename('fullpath'))));
 if nargin<1, dataDir=fullfile(root,'data','raw'); end
 if nargin<2, outputDir=fullfile(root,'results','generated','vasicek-dashboard','runs'); end
+theme=weeklyVasicekTheme;
 fig=uifigure('Name','Weekly Vasicek | Estimation, Pricing and Term Premium','Position',[60 50 1400 900]);
-rootLayout=uigridlayout(fig,[3 1]); rootLayout.RowHeight={125,40,'1x'};
+rootLayout=uigridlayout(fig,[4 1]); rootLayout.RowHeight={36,125,32,'1x'};
+rootLayout.Padding=[16 12 16 12]; rootLayout.RowSpacing=8; rootLayout.Tag='vasicek-canvas';
+header=uigridlayout(rootLayout,[1 2]); header.Padding=[4 0 4 0]; header.ColumnWidth={'1x',360};
+uilabel(header,'Text','Weekly Vasicek','FontSize',22,'FontWeight','bold','Tag','vasicek-heading');
+uilabel(header,'Text','1-month Treasury rates  /  weekly step 1/52','HorizontalAlignment','right','FontSize',12);
 controls=uigridlayout(rootLayout,[3 8]);
 controls.RowHeight={22,30,30}; controls.ColumnWidth={145,155,140,140,185,155,140,'1x'};
 labelAt(controls,'Pricing data',1,1); labelAt(controls,'Short rate',1,2);
@@ -20,7 +25,7 @@ sampling=uidropdown(controls,'Items',{'Friday end of period','Weekly averages'},
     'Class setting: Weekly, Ending Friday; End of Period. Weekly averages are an optional comparison.');
 sampling.Layout.Row=2; sampling.Layout.Column=5;
 objective=uidropdown(controls,'Items',{'Yield errors','Price errors'}); objective.Layout.Row=2; objective.Layout.Column=6;
-estimateButton=uibutton(controls,'Text','1. Estimate rates','ButtonPushedFcn',@estimateRates);
+estimateButton=uibutton(controls,'Text','1. Estimate rates','Tag','vasicek-primary','ButtonPushedFcn',@estimateRates);
 estimateButton.Layout.Row=2; estimateButton.Layout.Column=7;
 saveButton=uibutton(controls,'Text','Save run','ButtonPushedFcn',@saveResults); saveButton.Layout.Row=2; saveButton.Layout.Column=8;
 note=uilabel(controls,'Text','Class: 1-month rate, Friday end of period. Step: 1/52 year. 1 bp = 0.01 percentage point.');
@@ -31,12 +36,12 @@ status=uilabel(rootLayout,'Text','Estimating the weekly rate...','WordWrap','on'
 tabs=uitabgroup(rootLayout);
 calcTab=uitab(tabs,'Title','Calculations'); estTab=uitab(tabs,'Title','Estimation');
 priceTab=uitab(tabs,'Title','Pricing'); premiumTab=uitab(tabs,'Title','Term premium'); compareTab=uitab(tabs,'Title','Saved runs');
-premiumUI=weeklyVasicekPremiumPanel(premiumTab,@showPremiumCalculation);
+premiumUI=weeklyVasicekPremiumPanel(premiumTab,@showPremiumCalculation,theme);
 
 %% Estimation: useful units first, followed by the exact values used in the equations.
 eg=uigridlayout(estTab,[2 3]); eg.ColumnWidth={350,'1x','1x'}; eg.RowHeight={'1x','1x'};
 left=uigridlayout(eg,[5 1]); left.Layout.Row=[1 2]; left.RowHeight={80,180,120,25,'1x'};
-equation=uilabel(left,'WordWrap','on','FontSize',14);
+equation=uilabel(left,'WordWrap','on','FontSize',14,'Tag','vasicek-heading');
 readable=uitable(left,'ColumnEditable',false,'ColumnName',{'Estimate','Value'}, ...
     'ColumnWidth',{195,120},'RowName',{});
 uilabel(left,'WordWrap','on','VerticalAlignment','top','Text',sprintf([ ...
@@ -72,7 +77,7 @@ rollingCheck.Layout.Row=2; rollingCheck.Layout.Column=1;
 labelAt(rollingControls,'Window length (weeks)',1,2);
 windowWeeks=uispinner(rollingControls,'Value',260,'Limits',[10 5200],'Step',1,'RoundFractionalValues','on','Enable','off');
 windowWeeks.Layout.Row=2; windowWeeks.Layout.Column=2;
-priceButton=uibutton(pl,'Text','2. Fit pricing','ButtonPushedFcn',@fitPricing);
+priceButton=uibutton(pl,'Text','2. Fit pricing','Tag','vasicek-primary','ButtonPushedFcn',@fitPricing);
 pricingSummary=uilabel(pl,'WordWrap','on','FontSize',13);
 fitTable=uitable(pl,'ColumnEditable',false,'ColumnName',{'Yrs','GSW %','Model %','RMSE bp','Bias bp'}, ...
     'ColumnWidth',{35,65,75,70,65},'RowName',{},'Tooltip','Bias = model minus GSW. RMSE measures errors across individual weeks.');
@@ -95,7 +100,7 @@ bottom=uigridlayout(yieldHistoryTab,[2 1]); bottom.RowHeight={28,'1x'};
 historyControls=uigridlayout(bottom,[1 3]); historyControls.ColumnWidth={95,90,'1x'}; historyControls.Padding=[0 0 0 0];
 uilabel(historyControls,'Text','Bond maturity');
 historyChoice=uidropdown(historyControls,'Items',{'10Y'},'ValueChangedFcn',@drawHistory);
-yieldRMSE=uilabel(historyControls,'HorizontalAlignment','right','Tooltip', ...
+yieldRMSE=uilabel(historyControls,'HorizontalAlignment','right','Tag','vasicek-metric','Tooltip', ...
     'RMSE of model minus GSW yields for this maturity over the displayed pricing dates. This is a fitted-sample error.');
 historyAx=uiaxes(bottom);
 errorGrid=uigridlayout(yieldErrorTab,[1 1]); errorAx=uiaxes(errorGrid);
@@ -121,13 +126,13 @@ blockEquationGrids=gobjects(4,1);
 for blockIndex=1:4
     panel=uipanel(blockGrid);
     block=uigridlayout(panel,[4 1]); block.RowHeight={22,95,60,'1x'}; block.RowSpacing=5; block.Padding=[8 4 8 4];
-    blockTitles(blockIndex)=uilabel(block,'FontSize',14,'FontWeight','bold');
+    blockTitles(blockIndex)=uilabel(block,'FontSize',14,'FontWeight','bold','Tag','vasicek-heading');
     equations=uigridlayout(block,[3 1]); equations.Padding=[0 0 0 0]; equations.RowSpacing=0;
     blockEquationGrids(blockIndex)=equations;
     for mathIndex=1:3
-        blockMath(blockIndex,mathIndex)=uilabel(equations,'Interpreter','latex','FontSize',16);
+        blockMath(blockIndex,mathIndex)=uilabel(equations,'Interpreter','latex','FontSize',16,'Tag','vasicek-formula');
     end
-    blockValues(blockIndex)=uilabel(block,'WordWrap','on','VerticalAlignment','top','FontSize',13);
+    blockValues(blockIndex)=uilabel(block,'WordWrap','on','VerticalAlignment','top','FontSize',13,'Tag','vasicek-value');
     blockNotes(blockIndex)=uilabel(block,'WordWrap','on','VerticalAlignment','top','FontSize',12);
 end
 
@@ -160,7 +165,11 @@ ui=struct('Figure',fig,'Tabs',tabs,'From',from,'To',to,'Sampling',sampling,'Obje
     'RateErrorTabs',errorTabs,'RateRMSETab',rmseTab, ...
     'HistoryAxes',historyAx,'HistoryTabs',historyTabs,'YieldHistoryTab',yieldHistoryTab,'YieldRMSESummary',yieldRMSE, ...
     'Estimate',@estimateRates,'FitPricing',@fitPricing,'Refit',@refit,'Save',@saveResults,'RefreshRuns',@refreshRuns);
-refreshRuns([],[]); refit([],[]);
+addStyle(readable,uistyle('FontWeight','bold'),'column',2);
+addStyle(readable,uistyle('FontColor',theme.Model),'row',6);
+addStyle(fitTable,uistyle('FontColor',theme.Observed),'column',2);
+addStyle(fitTable,uistyle('FontColor',theme.Model),'column',3);
+weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
 
     function settings=readSettings
         settings=struct('StartDate',from.Value,'EndDate',to.Value,'Sampling',sampling.Value, ...
@@ -206,14 +215,14 @@ refreshRuns([],[]); refit([],[]);
                 'Next-week rate RMSE',sprintf('%.2f bp',model.RateRMSE)};
             parameters.Data=[cellstr(model.Parameters.Parameter),cellstr(compose('%.7f',model.Parameters.WeeklyModel)), ...
                 cellstr(compose('%.7f',model.Parameters.AnnualEquivalent))];
-            cla(rateAx); plot(rateAx,model.Dates,100*model.Rates,'LineWidth',1.2);
-            yline(rateAx,100*model.rbar,'--','Long-run rate'); grid(rateAx,'on');
+            cla(rateAx); plot(rateAx,model.Dates,100*model.Rates,'Color',theme.Observed,'LineWidth',1.5);
+            yline(rateAx,100*model.rbar,'--','Long-run rate','Color',theme.Reference); grid(rateAx,'on');
             title(rateAx,'1-month Treasury rate, observed weekly'); ylabel(rateAx,'Annual rate (%)');
-            cla(regAx); scatter(regAx,100*model.CurrentRate,1e4*(model.NextRate-model.CurrentRate),9,'filled'); hold(regAx,'on');
+            cla(regAx); scatter(regAx,100*model.CurrentRate,1e4*(model.NextRate-model.CurrentRate),9,theme.Observed,'filled','MarkerFaceAlpha',.45); hold(regAx,'on');
             xs=linspace(min(model.CurrentRate),max(model.CurrentRate),100);
-            plot(regAx,100*xs,1e4*(model.a-model.theta*xs),'LineWidth',1.8); yline(regAx,0,':'); hold(regAx,'off'); grid(regAx,'on');
+            plot(regAx,100*xs,1e4*(model.a-model.theta*xs),'Color',theme.Model,'LineWidth',1.8); yline(regAx,0,':','Color',theme.Reference); hold(regAx,'off'); grid(regAx,'on');
             title(regAx,'Weekly change vs starting rate'); xlabel(regAx,'Starting rate (%)'); ylabel(regAx,'Change (bp)');
-            cla(resAx); plot(resAx,model.PairDates,1e4*model.Residual); yline(resAx,0,':'); grid(resAx,'on');
+            cla(resAx); plot(resAx,model.PairDates,1e4*model.Residual,'Color',theme.Model); yline(resAx,0,':','Color',theme.Reference); grid(resAx,'on');
             title(resAx,'Weekly regression errors'); ylabel(resAx,'Error (bp)');
             drawRateRMSE;
             clearPricing(model.PricingMessage);
@@ -226,7 +235,7 @@ refreshRuns([],[]); refit([],[]);
         catch err
             status.Text=['Estimate not updated: ',err.message];
         end
-        estimateButton.Enable='on'; drawnow;
+        estimateButton.Enable='on'; weeklyVasicekTheme(fig); drawnow;
     end
 
     function updateRateRMSE(~,~)
@@ -240,8 +249,8 @@ refreshRuns([],[]); refit([],[]);
 
     function drawRateRMSE
         history=model.RateRMSEHistory; valid=find(~isnan(history.RMSE_bp));
-        cla(rmseAx); plot(rmseAx,history.Week,history.RMSE_bp,'LineWidth',1.3);
-        yline(rmseAx,model.RateRMSE,'--','Full sample','LabelHorizontalAlignment','left');
+        cla(rmseAx); plot(rmseAx,history.Week,history.RMSE_bp,'Color',theme.Model,'LineWidth',1.6);
+        yline(rmseAx,model.RateRMSE,'--','Full sample','LabelHorizontalAlignment','left','Color',theme.Reference);
         grid(rmseAx,'on'); ylabel(rmseAx,'Rate RMSE (bp)');
         title(rmseAx,sprintf('%d-week trailing RMSE | fixed rate model',rmseWeeks.Value));
         if isempty(valid)
@@ -250,6 +259,7 @@ refreshRuns([],[]); refit([],[]);
             rmseSummary.Text=sprintf('Full sample: %.2f bp | latest complete window: %.2f bp (%s)', ...
                 model.RateRMSE,history.RMSE_bp(valid(end)),string(history.Week(valid(end)),'dd-MMM-yyyy'));
         end
+        weeklyVasicekTheme(fig);
     end
 
     function clearPricing(message)
@@ -294,7 +304,7 @@ refreshRuns([],[]); refit([],[]);
             calculationStageChanged([],[]);
             status.Text=['Step 1 is ready and can be saved. ',model.PricingMessage];
         end
-        priceButton.Enable='on'; saveButton.Enable='on'; drawnow;
+        priceButton.Enable='on'; saveButton.Enable='on'; weeklyVasicekTheme(fig); drawnow;
     end
 
     function drawLambdaFit(~,~)
@@ -310,24 +320,26 @@ refreshRuns([],[]); refit([],[]);
             heading=sprintf('%d-week fit ending %s',model.Settings.WindowWeeks,lambdaChoice.Value);
         end
         scale=1; if strcmp(model.Settings.Objective,'Yield errors'), scale=1e8; end
-        cla(lossAx); plot(lossAx,fit.Grid,scale*fit.LossGrid,'LineWidth',1.5); hold(lossAx,'on');
-        plot(lossAx,fit.Lambda,scale*fit.Loss,'o','MarkerSize',8,'LineWidth',2); hold(lossAx,'off'); grid(lossAx,'on');
+        cla(lossAx); plot(lossAx,fit.Grid,scale*fit.LossGrid,'Color',theme.Lambda,'LineWidth',1.8); hold(lossAx,'on');
+        plot(lossAx,fit.Lambda,scale*fit.Loss,'o','Color',theme.Model,'MarkerFaceColor',theme.Model,'MarkerSize',7,'LineWidth',1.5); hold(lossAx,'off'); grid(lossAx,'on');
         title(lossAx,heading); xlabel(lossAx,'lambda (weekly)');
         if scale==1e8, ylabel(lossAx,'Mean squared error (bp squared)'); else, ylabel(lossAx,'Mean squared price error ($1 face value)'); end
+        weeklyVasicekTheme(fig);
     end
 
     function drawLambdaHistory
         cla(lambdaTimeAx);
         if model.Settings.RollingLambda
-            plot(lambdaTimeAx,model.Rolling.WindowEnd,model.Rolling.Lambda,'LineWidth',1.2);
+            plot(lambdaTimeAx,model.Rolling.WindowEnd,model.Rolling.Lambda,'Color',theme.Lambda,'LineWidth',1.8);
             yline(lambdaTimeAx,mean(model.Rolling.Lambda,'omitnan'),'--','Rolling mean', ...
-                'LabelHorizontalAlignment','left');
+                'LabelHorizontalAlignment','left','Color',theme.Reference,'LineWidth',1.2);
             title(lambdaTimeAx,sprintf('Rolling lambda | %d-week windows',model.Settings.WindowWeeks));
         else
-            plot(lambdaTimeAx,model.CalibrationDates,repmat(model.lambda,numel(model.CalibrationDates),1),'LineWidth',1.2);
+            plot(lambdaTimeAx,model.CalibrationDates,repmat(model.lambda,numel(model.CalibrationDates),1),'Color',theme.Lambda,'LineWidth',1.8);
             title(lambdaTimeAx,'Single lambda fitted over the whole sample');
         end
         grid(lambdaTimeAx,'on'); ylabel(lambdaTimeAx,'lambda (weekly)'); xlabel(lambdaTimeAx,'Window end week');
+        weeklyVasicekTheme(fig);
     end
 
     function calculationStageChanged(~,~)
@@ -376,6 +388,7 @@ refreshRuns([],[]); refit([],[]);
                 if mathSlot<=numel(item.Formula), blockMath(exampleBlock,mathSlot).Text=item.Formula{mathSlot}; end
             end
         end
+        weeklyVasicekTheme(fig);
     end
 
     function showPremiumCalculation(week,maturity)
@@ -394,9 +407,11 @@ refreshRuns([],[]); refit([],[]);
             curveWeek.Enable='off'; reference=mean(model.ObservedYields,1); predicted=mean(model.ModelYields,1);
             heading='Average yield curve';
         end
-        cla(curveAx); plot(curveAx,model.Maturities,100*reference,'o-',model.Maturities,100*predicted,'s--','LineWidth',1.3);
+        cla(curveAx); plot(curveAx,model.Maturities,100*reference,'o-','Color',theme.Observed,'LineWidth',1.6); hold(curveAx,'on');
+        plot(curveAx,model.Maturities,100*predicted,'s--','Color',theme.Model,'LineWidth',1.8); hold(curveAx,'off');
         grid(curveAx,'on'); title(curveAx,heading); xlabel(curveAx,'Years to maturity'); ylabel(curveAx,'Annual yield (%)');
         legend(curveAx,'GSW reference','Model','Location','best');
+        weeklyVasicekTheme(fig);
     end
 
     function drawHistory(~,~)
@@ -406,13 +421,15 @@ refreshRuns([],[]); refit([],[]);
         dates=(model.PricingDates(1):calweeks(1):model.PricingDates(end))';
         [~,rows]=ismember(model.PricingDates,dates); values=nan(numel(dates),3);
         values(rows,:)=[100*model.ObservedYields(:,j),100*model.ModelYields(:,j),model.YieldErrorsBP(:,j)];
-        cla(historyAx); plot(historyAx,dates,values(:,1),dates,values(:,2),'--','LineWidth',1.1); grid(historyAx,'on');
+        cla(historyAx); plot(historyAx,dates,values(:,1),'Color',theme.Observed,'LineWidth',1.5); hold(historyAx,'on');
+        plot(historyAx,dates,values(:,2),'--','Color',theme.Model,'LineWidth',1.8); hold(historyAx,'off'); grid(historyAx,'on');
         title(historyAx,sprintf('%d-year yield',maturity)); xlabel(historyAx,'Week');
         yieldRMSE.Text=sprintf('%dY yield RMSE: %.1f bp (%.3f percentage points)', ...
             maturity,model.Fit.RMSE_bp(j),model.Fit.RMSE_bp(j)/100);
         ylabel(historyAx,'Yield (%)'); legend(historyAx,'GSW reference','Model','Location','best');
-        cla(errorAx); plot(errorAx,dates,values(:,3),'LineWidth',1); yline(errorAx,0,':'); grid(errorAx,'on');
+        cla(errorAx); plot(errorAx,dates,values(:,3),'Color',theme.Model,'LineWidth',1.3); yline(errorAx,0,':','Color',theme.Reference); grid(errorAx,'on');
         title(errorAx,'Model minus GSW | above zero means the model yield is too high'); ylabel(errorAx,'Error (bp)');
+        weeklyVasicekTheme(fig);
     end
 
     function saveResults(~,~)
@@ -454,6 +471,8 @@ refreshRuns([],[]); refit([],[]);
 
     function exportTab(tab,path)
         tabs.SelectedTab=tab; drawnow;
+        % Native controls finish painting just after the tab becomes visible.
+        pause(0.15);
         try
             exportapp(fig,path);
         catch err
@@ -533,6 +552,7 @@ refreshRuns([],[]); refit([],[]);
             title(compareAx,'Each run uses its own dates and maturities; errors in the table are within each sample');
             legend(compareAx,captions,'Location','best');
         end
+        weeklyVasicekTheme(fig);
     end
 end
 

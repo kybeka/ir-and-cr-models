@@ -2,6 +2,8 @@
 
 The tabs follow this order: **Calculations → Estimation → Pricing → Term premium → Saved runs**. The three project stages sit between the worked examples and the saved experiments.
 
+The dashboard uses dark green surfaces, sage for lambda, pale blue for observed yields, and amber for model yields and RMSE. Solid and dashed lines, markers, and labels distinguish the series as well as color. The same palette is used in saved charts.
+
 From the repo folder:
 
 ```matlab
