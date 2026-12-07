@@ -7,6 +7,7 @@ validateattributes(tau,{'double'},{'integer','>=',1,'<=',30,'nonempty'});
 assert(ismember(settings.Objective,{'Yield errors','Price errors'}),'Unknown pricing objective.');
 if ~isfield(settings,'RollingLambda'), settings.RollingLambda=false; end
 if ~isfield(settings,'WindowWeeks'), settings.WindowWeeks=260; end
+if ~isfield(settings,'PricingEstimator'), settings.PricingEstimator='Plain LS'; end
 settings.RateRMSEWindowWeeks=estimate.Settings.RateRMSEWindowWeeks;
 file=fullfile(dataDir,'feds200628.csv');
 assert(isfile(file),'GSW data is missing. Step 1 is still available.');
@@ -33,16 +34,19 @@ pData=exp(-yData.*tau); nWeeks=round(tau/Delta); pick=nWeeks+1;
 [A1,~]=weeklyVasicekCoefficients(theta,rbar,sigma,1,Delta,max(nWeeks));
 base=A0(pick)+rPricing*B(pick); sensitivity=A1(pick)-A0(pick);
 assert(any(abs(sensitivity)>eps),'The shock size is too small to estimate lambda.');
-fit=fitWeeklyVasicekLambda(base,sensitivity,tau,yData,settings.Objective);
+fit=fitWeeklyVasicekLambda(base,sensitivity,tau,yData,settings.Objective,true,settings.PricingEstimator);
 lambda=fit.Lambda;
 model=estimate; model.Settings=settings;
 model.CalibrationDates=estimate.Dates(complete); model.CalibrationYields=yData;
 model.LogPriceBase=base; model.LogPriceSensitivity=sensitivity;
 model.FullSampleLambda=lambda; model.FullSampleYieldRMSE=fit.YieldRMSE;
+model.EstimatorMethod=fit.Method; model.FullSampleMaturityWeights=fit.Weights;
 applied=repmat(lambda,numel(rPricing),1); active=true(size(rPricing));
+weights=repmat(fit.Weights,numel(rPricing),1);
 if settings.RollingLambda
-    model.Rolling=rollingWeeklyVasicekLambda(model.CalibrationDates,base,sensitivity,tau,yData,settings.Objective,settings.WindowWeeks);
+    model.Rolling=rollingWeeklyVasicekLambda(model.CalibrationDates,base,sensitivity,tau,yData,settings.Objective,settings.WindowWeeks,settings.PricingEstimator);
     applied=model.Rolling.Lambda; active=isfinite(applied);
+    weights=model.Rolling.MaturityWeights;
 end
 % In rolling mode each endpoint has its own locally constant lambda for the
 % whole bond recursion. This is not a forecast of future lambda values.
@@ -53,6 +57,7 @@ assert(all(isfinite(pHat),'all') && all(pHat>0,'all'),'Invalid model prices.');
 errorBP=1e4*(yHat-yData);
 model.PricingComplete=true; model.PricingMessage='Pricing fitted.';
 model.lambda=lambda; model.AppliedLambda=applied(active);
+model.AppliedPricingWeights=weights(active,:);
 pricingMask=complete; pricingMask(complete)=active;
 model.PricingDates=estimate.Dates(pricingMask);
 model.PricingSourceDates=estimate.SourceDates(pricingMask); model.PricingRate=rPricing;

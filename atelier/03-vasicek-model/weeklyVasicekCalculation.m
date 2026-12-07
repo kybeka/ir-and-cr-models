@@ -46,12 +46,20 @@ elseif strcmp(stage,'Pricing')
     symbol='y'; if strcmp(model.Settings.Objective,'Price errors'), symbol='p'; end
     objective=['$\widehat{\lambda}=\arg\min_{\lambda}\frac{1}{KM}\sum_{t\in W}\sum_{j=1}^{M}(', ...
         symbol,'_{t,j}^{\mathrm{model}}(\lambda)-',symbol,'_{t,j}^{\mathrm{GSW}})^2$'];
+    if strcmp(model.Settings.PricingEstimator,'Weighted LS')
+        objective=strrep(objective,'\sum_{j=1}^{M}(','\sum_{j=1}^{M}w_j(');
+    end
     blocks(1).Title='1. Fit lambda, then discount for risk';
     blocks(1).Formula={objective;'$p_t(n)=E_P[m_{t+1}p_{t+1}(n-1)]$'; ...
         '$m_{t+1}=\exp(-r_t\Delta-\frac{1}{2}\lambda^2-\lambda\epsilon_{t+1})$'};
     blocks(1).Values=sprintf('lambda = %.8f | K = %d weeks | M = %d\nWindow: %s to %s', ...
         lambda,count,numel(model.Maturities),string(start,'dd-MMM-yyyy'),string(finish,'dd-MMM-yyyy'));
-    blocks(1).Note='Equations (4)-(5). The recursion averages over the normal shock analytically. We keep the step 1 estimates fixed.';
+    blocks(1).Note=sprintf('Equations (4)-(5). %s pricing fit; step 1 stays fixed. The recursion averages over the normal shock analytically.',model.EstimatorMethod);
+    if strcmp(model.Settings.PricingEstimator,'Weighted LS')
+        weights=model.AppliedPricingWeights(index,:);
+        blocks(1).Values=sprintf('%s\nMaturity weights: %.3g to %.3g (mean 1)',blocks(1).Values,min(weights),max(weights));
+        blocks(1).Note='Provisional WLS alternative. Weights are inverse residual variances from this same window, estimated after an initial plain fit. This is not confirmed as the professor''s second estimator.';
+    end
     blocks(2).Title=sprintf('2. Inspect recursion step %d of %d',k,n);
     blocks(2).Formula={'$B_k=(1-\theta)B_{k-1}-\Delta$'; ...
         '$A_k=A_{k-1}+\theta\bar r B_{k-1}+\frac{1}{2}\sigma^2 B_{k-1}^2-\sigma\lambda B_{k-1}$'};

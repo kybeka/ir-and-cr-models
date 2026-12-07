@@ -77,6 +77,23 @@ Choose maturities and **Fit lambda to**, then press **2. Fit pricing**. The step
 
 Both stages use the same sampling rule. Weekly-average pricing averages GSW yields over the exact business days used for each short-rate average. A week is excluded from pricing if any selected yield is missing on any of those days. The app reports the number of matched and excluded weeks. Step 1 estimates do not change when pricing drops a week.
 
+### Pricing estimator
+
+The **Estimator** selector is at the top right of Pricing. It changes the lambda fit; the short-rate regression in Estimation stays OLS.
+
+- **Plain OLS:** the default with yield errors. Every date-maturity observation has the same weight. It gives the existing results.
+- **Weighted LS (provisional):** our assumption for the second option, not a method confirmed from the professor's slides. It gives less weight to maturities whose fitting errors vary more.
+
+Section 4 of `factor_yields.pdf` and Tutorial 5's two-step estimation slide specify squared-yield-error minimization, but do not name a second estimator. We have therefore kept the original method as the default. WLS is an optional comparison, pending confirmation.
+
+For WLS, first fit plain least squares. Compute the residual variance separately for each maturity, then refit lambda once using inverse-variance weights. The same weight applies to every observation of that maturity within the window. Weights are scaled to average one, with a variance floor of one millionth of the largest residual variance (and a numerical minimum) to avoid division by zero. With rolling enabled, both the preliminary fit and the weights use only that same trailing window. This is diagonal weighting; it does not model correlations between maturities or serial correlation. See [MATLAB's least-squares documentation](https://www.mathworks.com/help/matlab/ref/lscov.html) for the weighted objective.
+
+With **Price errors**, the price formula is nonlinear in lambda. The selector therefore reads **Plain nonlinear LS** or **Weighted NLS**, rather than calling the price fit OLS. Weighting is then based on price residual variances.
+
+All displayed yield RMSE values remain **unweighted**, so comparisons on the same dates retain the same meaning. The loss-versus-lambda graph shows the objective actually minimized, including weights when selected. The calculation view includes the weighted formula.
+
+New saved runs record the actual estimator as OLS, WLS, NLS, or Weighted NLS. `pricing_maturity_weights.csv` contains the full-sample weights, and the `PricingWeight` column in `pricing_points.csv` records the weight applied to each priced observation, including rolling fits. Older runs show **Not recorded** for the estimator rather than inferring one from missing metadata.
+
 The main Pricing view has three plots:
 
 1. **Top left — Lambda over time:** rolling estimates over the chosen number of weeks when rolling is enabled. The dashed line is their arithmetic mean, excluding missing estimates. This mean is different from fitting a single lambda over the whole sample. With rolling off, the plot shows the single fitted lambda.

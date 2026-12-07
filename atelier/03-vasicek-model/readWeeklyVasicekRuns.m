@@ -7,6 +7,7 @@ for k=1:numel(files)
     dates={'From','To','PricingFrom','PricingTo'};
     options=setvartype(options,[{'RunID','Label','SavedAt','Sampling','Objective','Maturities_years'},dates],'string');
     if ismember('LambdaMode',options.VariableNames), options=setvartype(options,'LambdaMode','string'); end
+    if ismember('PricingEstimator',options.VariableNames), options=setvartype(options,'PricingEstimator','string'); end
     item=readtable(file,options);
     % Step 1-only runs have no pricing dates. Do not ask the CSV reader to
     % guess a date format from columns that contain only missing values.
@@ -27,6 +28,9 @@ for k=1:numel(files)
     end
     for name={'RateRMSE_bp','RateRMSEWindowWeeks'}
         if ~ismember(name{1},item.Properties.VariableNames), item.(name{1})=nan(height(item),1); end
+    end
+    if ~ismember('PricingEstimator',item.Properties.VariableNames)
+        item.PricingEstimator=repmat("Not recorded",height(item),1);
     end
     runs=[runs;item]; %#ok<AGROW>
 end

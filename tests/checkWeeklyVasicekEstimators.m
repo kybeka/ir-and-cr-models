@@ -1,0 +1,63 @@
+function checkWeeklyVasicekEstimators
+% Check weighted lambda with a general least-squares solve, not the shortcut.
+root=fileparts(fileparts(mfilename('fullpath'))); modelDir=fullfile(root,'atelier','03-vasicek-model'); addpath(modelDir);
+N=60; tau=[1 2 5 10]; Delta=1/52; dates=datetime(2020,1,3)+calweeks((0:N-1)');
+[A0,B]=weeklyVasicekCoefficients(.004,.025,.001,0,Delta,520);
+[A1,~]=weeklyVasicekCoefficients(.004,.025,.001,1,Delta,520);
+r=.02+.005*sin((1:N)'/10); pick=52*tau+1; base=A0(pick)+r*B(pick); sensitivity=A1(pick)-A0(pick);
+trueLambda=-.04; y0=-base./tau; dy=-sensitivity./tau;
+noise=sin((1:N)'/3+(0:3)).*[1 3 8 15]*1e-4;
+yields=y0+trueLambda*dy+noise+[0 .001 -.001 .002];
+plain=fitWeeklyVasicekLambda(base,sensitivity,tau,yields,'Yield errors');
+weighted=fitWeeklyVasicekLambda(base,sensitivity,tau,yields,'Yield errors',true,'Weighted LS');
+X=repmat(dy,N,1); target=yields-y0; W=repmat(weighted.Weights,N,1);
+reference=(sqrt(W(:)).*X(:))\(sqrt(W(:)).*target(:));
+assert(abs(weighted.Lambda-reference)<1e-12 && abs(weighted.Lambda-plain.Lambda)>1e-5);
+assert(all(isfinite(weighted.Weights)) && all(weighted.Weights>0) && abs(mean(weighted.Weights)-1)<1e-12);
+variance=var(y0+plain.Lambda*dy-yields,0,1); expected=1./variance; expected=expected/mean(expected);
+assert(max(abs(expected-weighted.Weights))<1e-12);
+assert(abs(weighted.YieldRMSE-1e4*sqrt(mean((y0+weighted.Lambda*dy-yields).^2,'all')))<1e-10);
+assert(weighted.Loss<=mean((y0+plain.Lambda*dy-yields).^2.*weighted.Weights,'all')+1e-16);
+perfect=fitWeeklyVasicekLambda(base,sensitivity,tau,y0+trueLambda*dy,'Yield errors',false,'Weighted LS');
+assert(abs(perfect.Lambda-trueLambda)<1e-12 && all(isfinite(perfect.Weights)));
+price=fitWeeklyVasicekLambda(base,sensitivity,tau,yields,'Price errors',false,'Weighted LS');
+objective=@(candidate) mean((exp(base+candidate*sensitivity)-exp(-yields.*tau)).^2.*price.Weights,'all');
+reference=fminsearch(objective,-.03,optimset('Display','off','TolX',1e-11,'TolFun',1e-15));
+assert(abs(price.Lambda-reference)<1e-7 && strcmp(price.Method,'Weighted NLS'));
+rolling=rollingWeeklyVasicekLambda(dates,base,sensitivity,tau,yields,'Yield errors',10,'Weighted LS');
+for last=[10 N]
+    rows=last-9:last;
+    direct=fitWeeklyVasicekLambda(base(rows,:),sensitivity,tau,yields(rows,:),'Yield errors',false,'Weighted LS');
+    assert(abs(rolling.Lambda(last)-direct.Lambda)<1e-12);
+    assert(max(abs(rolling.MaturityWeights(last,:)-direct.Weights))<1e-12);
+end
+changed=yields; changed(41:end,:)=changed(41:end,:)+.01;
+future=rollingWeeklyVasicekLambda(dates,base,sensitivity,tau,changed,'Yield errors',10,'Weighted LS');
+assert(isequaln(future.Lambda(1:40),rolling.Lambda(1:40)));
+assert(isequaln(future.MaturityWeights(1:40,:),rolling.MaturityWeights(1:40,:)));
+output=tempname; mkdir(output); remove=onCleanup(@() rmdir(output,'s'));
+ui=WeeklyVasicekDashboard(fullfile(root,'data','raw'),output); closeUI=onCleanup(@() delete(ui.Figure));
+before=ui.Figure.UserData; assert(strcmp(ui.PricingEstimator.Value,'Plain LS'));
+assert(abs(before.lambda+.0671272507640922)<1e-10);
+ui.PricingEstimator.Value='Weighted LS'; feval(ui.PricingEstimator.ValueChangedFcn,ui.PricingEstimator,[]);
+assert(~ui.Figure.UserData.PricingComplete && ui.Figure.UserData.theta==before.theta);
+ui.RollingLambda.Value=true; ui.WindowWeeks.Value=10; ui.FitPricing([],[]);
+after=ui.Figure.UserData; assert(after.PricingComplete,ui.Status.Text);
+assert(after.theta==before.theta && after.rbar==before.rbar && after.sigma==before.sigma);
+assert(strcmp(after.EstimatorMethod,'WLS') && contains(ui.EstimatorNote.Text,'Provisional'));
+assert(isequal(after.AppliedPricingWeights,after.Rolling.MaturityWeights(isfinite(after.Rolling.Lambda),:)));
+ui.LambdaChoice.Value=ui.LambdaChoice.Items{2}; feval(ui.LambdaChoice.ValueChangedFcn,ui.LambdaChoice,[]);
+marker=findobj(ui.LambdaFitAxes,'Type','line','Marker','o'); assert(abs(marker.XData-after.AppliedLambda(1))<1e-10);
+ui.CalculationStage.Value='Pricing'; feval(ui.CalculationStage.ValueChangedFcn,ui.CalculationStage,[]);
+assert(contains(ui.CalculationTab.UserData.Blocks(1).Formula{1},'w_j'));
+ui.Save([],[]); assert(~contains(ui.Status.Text,'Save did not finish'),ui.Status.Text);
+saved=getappdata(ui.Figure,'LastSavedRun'); points=readtable(fullfile(saved,'pricing_points.csv'));
+assert(max(abs(points.PricingWeight-after.AppliedPricingWeights(:)))<1e-10);
+runs=readWeeklyVasicekRuns(output); assert(runs.PricingEstimator=="WLS");
+legacy=readtable(fullfile(saved,'summary.csv')); legacy.PricingEstimator=[];
+folder=fullfile(output,'legacy'); mkdir(folder); writetable(legacy,fullfile(folder,'summary.csv'));
+runs=readWeeklyVasicekRuns(output); assert(height(runs)==2 && any(runs.PricingEstimator=="Not recorded"));
+ui.Objective.Value='Price errors'; feval(ui.Objective.ValueChangedFcn,ui.Objective,[]);
+assert(contains(ui.PricingEstimator.Items{1},'nonlinear'));
+fprintf('PASS: weighted lambda, residual-variance weights, nonlinear prices, window isolation, UI, formulas, exports and old saves\n');
+end

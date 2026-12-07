@@ -35,6 +35,8 @@ end
 summary.SampleMean_pct=100*model.SampleMean;
 summary.RateRMSE_bp=model.RateRMSE;
 summary.RateRMSEWindowWeeks=s.RateRMSEWindowWeeks;
+summary.PricingEstimator="Not fitted";
+if model.PricingComplete, summary.PricingEstimator=string(model.EstimatorMethod); end
 writetable(summary,fullfile(staging,'summary.csv'));
 writetable(model.Parameters,fullfile(staging,'parameters.csv'));
 writetable(model.SampleAudit,fullfile(staging,'sample_audit.csv'));
@@ -65,7 +67,10 @@ if model.PricingComplete
         model.YieldErrorsBP(:),repmat(model.AppliedLambda,m,1), ...
         'VariableNames',{'Week','Years','ReferenceYield_decimal','ModelYield_decimal', ...
         'ReferencePrice','ModelPrice','Error_bp','AppliedLambda'});
+    points.PricingWeight=model.AppliedPricingWeights(:);
     writetable(points,fullfile(staging,'pricing_points.csv'));
+    writetable(table(model.Maturities(:),model.FullSampleMaturityWeights(:), ...
+        'VariableNames',{'Years','FullSampleWeight'}),fullfile(staging,'pricing_maturity_weights.csv'));
     writetable(table(model.LambdaGrid(:),model.LossGrid(:),'VariableNames',{'Lambda','MeanSquaredError'}), ...
         fullfile(staging,'lambda_fit.csv'));
     if model.Settings.RollingLambda

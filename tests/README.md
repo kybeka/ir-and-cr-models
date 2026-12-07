@@ -1,5 +1,9 @@
 # Checking the MATLAB scripts
 
+Run `checkWeeklyVasicekEstimators` for the Pricing estimator selector. It checks the WLS result against a general weighted least-squares solve, the residual-variance weights, exact-data limits, weighted nonlinear price fitting, ten-week windows without future-data use, keeping step 1 unchanged, formula and loss-plot updates, saved weights, and older runs without estimator metadata.
+
+The estimator checks, existing rolling checks, and existing dashboard checks passed on December 7, 2026. The default Plain OLS fit is unchanged. MATLAB code analysis reported no issues in the changed functions.
+
 Run `checkCourseDashboard` for the combined course window. It compares the new PCA calculation with the original script for GSW and FRED, on both levels and changes. It also checks that PCA and Vasicek keep separate results, that embedded ten-week pricing and both save actions work, that unfinished tabs contain no analysis, that another window stays open, and that the standalone Vasicek launcher still works. These checks passed on December 7, 2026.
 
 Run `checkWeeklyVasicekRMSE` for the Estimation tab's rate RMSE. Known errors check units, the difference from sigma, trailing windows, missing calendar weeks, and long windows. The dashboard checks that changing the error window preserves all fitted parameters and pricing, that plotted and saved values agree, that older saves still load, and that changing the sample clears the old RMSE plot.
