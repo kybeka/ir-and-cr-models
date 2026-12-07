@@ -94,6 +94,8 @@ The charts show the short-rate history, weekly changes against the starting rate
 
 Choose maturities and **Fit lambda to**, then press **2. Fit pricing**. The step 1 parameters stay fixed.
 
+The left panel starts with **Rolling lambda** enabled and a **10-week** window. Beneath its estimates, the table gives one row per fitted yearly maturity: 1Y, 2Y, and so on, with GSW yield, model yield, RMSE and bias. The starting selection is 1Y through 10Y. Use **Change maturities** below the table to choose another set, then fit pricing again.
+
 - **Pricing data:** saved GSW zero-coupon yields. The professor's exact GVT source remains unconfirmed.
 - **Yield errors:** minimize squared yield differences; this is the dashboard default.
 - **Price errors:** minimize squared differences in the prices implied by GSW yields. The older `WeeklyBondPricing.m` script still uses this objective.
@@ -138,7 +140,7 @@ All pricing errors are measured on the fitted sample. GSW yields are fitted refe
 
 ### Rolling lambda
 
-Tick **Rolling lambda**, choose **Window length (weeks)**, and press **2. Fit pricing**. It starts switched off. The default window is 260 weekly observations, about five years; this is our starting choice, not a confirmed setting from the professor.
+**Rolling lambda** starts switched on with the requested **10-week** window. Choose **Window length (weeks)** and press **2. Fit pricing** to use another length. Untick it to fit one lambda over the full sample instead.
 
 For a window ending this Friday, the app fits lambda using that week's data and the preceding weeks in the window. It then moves forward one week and fits again. It uses the selected maturities and the same yield-error or price-error objective throughout.
 

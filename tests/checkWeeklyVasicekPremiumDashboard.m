@@ -27,6 +27,9 @@ ui=WeeklyVasicekDashboard(fullfile(root,'data','raw'),output);
 figCleanup=onCleanup(@() delete(ui.Figure));
 assert(isequal({ui.Tabs.Children.Title},{'Calculations','Estimation','Pricing','Term premium','Saved runs'}));
 assert(ui.Tabs.SelectedTab==ui.CalculationTab);
+% Exercise the constant-lambda case explicitly; the window opens in rolling mode.
+ui.RollingLambda.Value=false; feval(ui.RollingLambda.ValueChangedFcn,ui.RollingLambda,[]);
+ui.FitPricing([],[]);
 m=ui.Figure.UserData; p=m.TermPremium;
 assert(max(abs(p.identityError),[],'all')<1e-12);
 assert(max(abs(p.approxIdentityError),[],'all')<1e-12);
