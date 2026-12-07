@@ -73,18 +73,24 @@ Choose maturities and **Fit lambda to**, then press **2. Fit pricing**. The step
 
 Both stages use the same sampling rule. Weekly-average pricing averages GSW yields over the exact business days used for each short-rate average. A week is excluded from pricing if any selected yield is missing on any of those days. The app reports the number of matched and excluded weeks. Step 1 estimates do not change when pricing drops a week.
 
-The pricing views answer different questions:
+The main Pricing view has three plots:
+
+1. **Top left — Lambda over time:** rolling estimates over the chosen number of weeks when rolling is enabled. The dashed line is their arithmetic mean, excluding missing estimates. This mean is different from fitting a single lambda over the whole sample. With rolling off, the plot shows the single fitted lambda.
+2. **Top right — Average yield curve:** GSW and model yields, averaged over the same priced weeks. You can switch to **One week** to inspect an individual curve.
+3. **Bottom — 10-year yield:** GSW and model yields over time. Its RMSE is shown above the plot in basis points and percentage points. The maturity selector starts at 10Y; if 10Y is not among the fitted maturities, it uses an available maturity.
+
+Extra diagnostics remain available through the small plot tabs:
 
 - **Loss vs lambda:** how the chosen error measure changes with lambda. For yield fitting, the vertical scale is squared basis points. Price fitting uses squared price errors per $1 paid at maturity. With rolling enabled, choose a window end date to inspect that window's minimum, or choose the full-sample reference.
-- **Lambda over time:** a constant line for the single fit, or the trailing-window estimates when rolling is enabled. The dashed line is the full-sample reference.
 - **Average over sample / One week:** compare the average curves, or inspect a particular week. The date selector uses Friday week labels; source dates are saved separately.
-- **Yield history:** reference and model yields for the selected maturity.
-- **Model minus GSW:** the error each week, in basis points. Above zero means the model yield is too high.
+- **Weekly yield errors:** the error each week, in basis points. Above zero means the model yield is too high. This sits behind Yield history rather than taking space from the three main plots.
 - **Error table:** average yields, weekly RMSE, and bias. Bias is model minus reference. RMSE is the square root of the average squared weekly error.
 
 **A close average curve does not mean the model fits each week closely.** Positive and negative errors can cancel in the averages. Read the weekly error chart and RMSE alongside the average curves.
 
-All pricing errors are measured on the fitted sample. GSW yields are fitted reference curves, not individual bond quotes. Changing only maturities or the objective leaves step 1 usable, clears the previous pricing display, and lets you save step 1 alone or fit pricing again.
+The RMSE beside the bottom plot measures yield errors at the selected maturity over the displayed dates. It is separate from the next-week short-rate RMSE in Estimation and the all-maturity yield RMSE in the sidebar.
+
+All pricing errors are measured on the fitted sample. GSW yields are fitted reference curves, not individual bond quotes. Changing only maturities or the objective leaves step 1 usable, clears the previous pricing display, and lets you save step 1 alone or fit pricing again. Saved `pricing.png` files show the three main plots, even if a diagnostic plot was selected when saving.
 
 ### Rolling lambda
 

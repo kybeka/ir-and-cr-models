@@ -61,8 +61,8 @@ rmseSummary=uilabel(rmseGrid,'WordWrap','on'); rmseAx=uiaxes(rmseGrid);
 uilabel(rmseGrid,'WordWrap','on','Text','RMSE = sqrt(mean(error^2)). These are errors within the fitted sample, not forecasts on new data.');
 
 %% Pricing: averages, individual weeks and errors all use the same matched dates.
-pg=uigridlayout(priceTab,[3 3]); pg.ColumnWidth={350,'1x','1x'}; pg.RowHeight={32,'1x','1x'};
-pl=uigridlayout(pg,[6 1]); pl.Layout.Row=[1 3]; pl.RowHeight={24,85,55,32,100,'1x'};
+pg=uigridlayout(priceTab,[2 3]); pg.ColumnWidth={350,'1x','1x'}; pg.RowHeight={'1x','1.1x'};
+pl=uigridlayout(pg,[6 1]); pl.Layout.Row=[1 2]; pl.RowHeight={24,85,55,32,120,'1x'};
 uilabel(pl,'Text','Maturities (Ctrl/Cmd-click for several)');
 matList=uilistbox(pl,'Items',cellstr(compose('%dY',1:30)),'Multiselect','on','Value',cellstr(compose('%dY',1:10)));
 rollingControls=uigridlayout(pl,[2 2]); rollingControls.RowHeight={18,27}; rollingControls.Padding=[0 0 0 0]; rollingControls.RowSpacing=3;
@@ -76,20 +76,29 @@ priceButton=uibutton(pl,'Text','2. Fit pricing','ButtonPushedFcn',@fitPricing);
 pricingSummary=uilabel(pl,'WordWrap','on','FontSize',13);
 fitTable=uitable(pl,'ColumnEditable',false,'ColumnName',{'Yrs','GSW %','Model %','RMSE bp','Bias bp'}, ...
     'ColumnWidth',{35,65,75,70,65},'RowName',{},'Tooltip','Bias = model minus GSW. RMSE measures errors across individual weeks.');
-viewControls=uigridlayout(pg,[1 2]); viewControls.Layout.Row=1; viewControls.Layout.Column=[2 3];
+curveGrid=uigridlayout(pg,[2 1]); curveGrid.Layout.Row=1; curveGrid.Layout.Column=3;
+curveGrid.RowHeight={28,'1x'}; curveGrid.Padding=[0 0 0 0];
+viewControls=uigridlayout(curveGrid,[1 2]);
 viewControls.Padding=[0 0 0 0];
 curveView=uidropdown(viewControls,'Items',{'Average over sample','One week'},'ValueChangedFcn',@drawCurve);
 curveWeek=uidropdown(viewControls,'Items',{'No pricing fit'},'Enable','off','ValueChangedFcn',@drawCurve);
-lambdaTabs=uitabgroup(pg); lambdaTabs.Layout.Row=2; lambdaTabs.Layout.Column=2;
-lambdaFitTab=uitab(lambdaTabs,'Title','Loss vs lambda'); lambdaTimeTab=uitab(lambdaTabs,'Title','Lambda over time');
+lambdaTabs=uitabgroup(pg); lambdaTabs.Layout.Row=1; lambdaTabs.Layout.Column=2;
+lambdaTimeTab=uitab(lambdaTabs,'Title','Lambda over time'); lambdaFitTab=uitab(lambdaTabs,'Title','Loss vs lambda');
 lambdaGrid=uigridlayout(lambdaFitTab,[2 1]); lambdaGrid.RowHeight={26,'1x'};
 lambdaChoice=uidropdown(lambdaGrid,'Items',{'Full-sample reference'},'ValueChangedFcn',@drawLambdaFit);
 lossAx=uiaxes(lambdaGrid);
 lambdaTimeGrid=uigridlayout(lambdaTimeTab,[1 1]); lambdaTimeAx=uiaxes(lambdaTimeGrid);
-curveAx=uiaxes(pg); curveAx.Layout.Row=2; curveAx.Layout.Column=3;
-bottom=uigridlayout(pg,[3 1]); bottom.Layout.Row=3; bottom.Layout.Column=[2 3]; bottom.RowHeight={26,'1x','1x'};
-historyChoice=uidropdown(bottom,'Items',{'10Y'},'ValueChangedFcn',@drawHistory);
-historyAx=uiaxes(bottom); errorAx=uiaxes(bottom);
+curveAx=uiaxes(curveGrid);
+historyTabs=uitabgroup(pg); historyTabs.Layout.Row=2; historyTabs.Layout.Column=[2 3];
+yieldHistoryTab=uitab(historyTabs,'Title','Yield history'); yieldErrorTab=uitab(historyTabs,'Title','Weekly yield errors');
+bottom=uigridlayout(yieldHistoryTab,[2 1]); bottom.RowHeight={28,'1x'};
+historyControls=uigridlayout(bottom,[1 3]); historyControls.ColumnWidth={95,90,'1x'}; historyControls.Padding=[0 0 0 0];
+uilabel(historyControls,'Text','Bond maturity');
+historyChoice=uidropdown(historyControls,'Items',{'10Y'},'ValueChangedFcn',@drawHistory);
+yieldRMSE=uilabel(historyControls,'HorizontalAlignment','right','Tooltip', ...
+    'RMSE of model minus GSW yields for this maturity over the displayed pricing dates. This is a fitted-sample error.');
+historyAx=uiaxes(bottom);
+errorGrid=uigridlayout(yieldErrorTab,[1 1]); errorAx=uiaxes(errorGrid);
 
 %% Calculations: rendered equations beside the actual arithmetic for one example.
 calculationLayout=uigridlayout(calcTab,[3 1]); calculationLayout.RowHeight={60,40,'1x'};
@@ -149,6 +158,7 @@ ui=struct('Figure',fig,'Tabs',tabs,'From',from,'To',to,'Sampling',sampling,'Obje
     'LambdaTimeAxes',lambdaTimeAx,'LambdaFitAxes',lossAx,'DrawCalculation',@drawCalculation, ...
     'RateRMSEWindowWeeks',rmseWeeks,'RateRMSEAxes',rmseAx,'RateRMSESummary',rmseSummary, ...
     'RateErrorTabs',errorTabs,'RateRMSETab',rmseTab, ...
+    'HistoryAxes',historyAx,'HistoryTabs',historyTabs,'YieldHistoryTab',yieldHistoryTab,'YieldRMSESummary',yieldRMSE, ...
     'Estimate',@estimateRates,'FitPricing',@fitPricing,'Refit',@refit,'Save',@saveResults,'RefreshRuns',@refreshRuns);
 refreshRuns([],[]); refit([],[]);
 
@@ -161,7 +171,7 @@ refreshRuns([],[]); refit([],[]);
     function markDirty(~,~)
         dirty=true; status.Text='Dates or sampling changed. Press 1. Estimate rates, then 2. Fit pricing.';
         calcContext.Text='Inputs changed. Estimate rates again to update these calculations.';
-        premiumUI.Clear('Dates or sampling changed. Estimate rates and fit pricing again to update the premium.');
+        clearPricing('Dates or sampling changed. Estimate rates and fit pricing again to update these plots.');
         cla(rmseAx); rmseSummary.Text='Inputs changed. Estimate rates again to update RMSE.';
         saveButton.Enable='off'; priceButton.Enable='off';
     end
@@ -244,6 +254,7 @@ refreshRuns([],[]); refit([],[]);
 
     function clearPricing(message)
         pricingSummary.Text=message; fitTable.Data={};
+        yieldRMSE.Text='Fit pricing to show yield RMSE';
         premiumUI.Clear(message);
         for ax={lossAx,lambdaTimeAx,curveAx,historyAx,errorAx}, cla(ax{1}); title(ax{1},'Fit pricing to show results'); end
         curveWeek.Items={'No pricing fit'}; curveWeek.Enable='off'; historyChoice.Enable='off';
@@ -264,9 +275,9 @@ refreshRuns([],[]); refit([],[]);
             if model.Settings.RollingLambda
                 lambdaChoice.Items=[{'Full-sample reference'},cellstr(string(model.PricingDates,'yyyy-MM-dd'))'];
                 lambdaChoice.Value=lambdaChoice.Items{end};
-                pricingSummary.Text=sprintf(['Rolling lambda | %d-week windows\nLatest: %.6f | full-sample reference: %.6f\n', ...
+                pricingSummary.Text=sprintf(['Rolling lambda | %d-week windows\nLatest: %.6f | mean: %.6f\nFull-sample reference: %.6f\n', ...
                     'Yield RMSE: %.1f bp | %d priced weeks\n%d warm-up/gap weeks not priced.\nStep 1 uses the full chosen sample.'], ...
-                    model.Settings.WindowWeeks,model.AppliedLambda(end),model.lambda,model.YieldRMSE, ...
+                    model.Settings.WindowWeeks,model.AppliedLambda(end),mean(model.Rolling.Lambda,'omitnan'),model.lambda,model.YieldRMSE, ...
                     numel(model.PricingDates),model.UnpricedWindowWeeks);
             end
             drawLambdaFit([],[]); drawLambdaHistory;
@@ -287,7 +298,7 @@ refreshRuns([],[]); refit([],[]);
     end
 
     function drawLambdaFit(~,~)
-        if isempty(model) || ~model.PricingComplete, return; end
+        if isempty(model) || dirty || ~model.PricingComplete, return; end
         if strcmp(lambdaChoice.Value,'Full-sample reference')
             fit=struct('Grid',model.LambdaGrid,'LossGrid',model.LossGrid,'Lambda',model.lambda,'Loss',model.Loss);
             heading='Full-sample lambda fit';
@@ -309,8 +320,9 @@ refreshRuns([],[]); refit([],[]);
         cla(lambdaTimeAx);
         if model.Settings.RollingLambda
             plot(lambdaTimeAx,model.Rolling.WindowEnd,model.Rolling.Lambda,'LineWidth',1.2);
-            yline(lambdaTimeAx,model.lambda,'--','Full-sample reference');
-            title(lambdaTimeAx,sprintf('Trailing %d-week lambda | fixed step 1 estimates',model.Settings.WindowWeeks));
+            yline(lambdaTimeAx,mean(model.Rolling.Lambda,'omitnan'),'--','Rolling mean', ...
+                'LabelHorizontalAlignment','left');
+            title(lambdaTimeAx,sprintf('Rolling lambda | %d-week windows',model.Settings.WindowWeeks));
         else
             plot(lambdaTimeAx,model.CalibrationDates,repmat(model.lambda,numel(model.CalibrationDates),1),'LineWidth',1.2);
             title(lambdaTimeAx,'Single lambda fitted over the whole sample');
@@ -373,14 +385,14 @@ refreshRuns([],[]); refit([],[]);
     end
 
     function drawCurve(~,~)
-        if isempty(model) || ~model.PricingComplete, return; end
+        if isempty(model) || dirty || ~model.PricingComplete, return; end
         if strcmp(curveView.Value,'One week')
             curveWeek.Enable='on'; j=find(strcmp(curveWeek.Items,curveWeek.Value),1);
             reference=model.ObservedYields(j,:); predicted=model.ModelYields(j,:);
             heading=['Yield curve | week ',curveWeek.Value];
         else
             curveWeek.Enable='off'; reference=mean(model.ObservedYields,1); predicted=mean(model.ModelYields,1);
-            heading='Sample average | see weekly errors below';
+            heading='Average yield curve';
         end
         cla(curveAx); plot(curveAx,model.Maturities,100*reference,'o-',model.Maturities,100*predicted,'s--','LineWidth',1.3);
         grid(curveAx,'on'); title(curveAx,heading); xlabel(curveAx,'Years to maturity'); ylabel(curveAx,'Annual yield (%)');
@@ -388,14 +400,16 @@ refreshRuns([],[]); refit([],[]);
     end
 
     function drawHistory(~,~)
-        if isempty(model) || ~model.PricingComplete, return; end
+        if isempty(model) || dirty || ~model.PricingComplete, return; end
         maturity=sscanf(historyChoice.Value,'%d'); j=find(model.Maturities==maturity,1);
         % Leave gaps visible when rolling windows cannot be fitted.
         dates=(model.PricingDates(1):calweeks(1):model.PricingDates(end))';
         [~,rows]=ismember(model.PricingDates,dates); values=nan(numel(dates),3);
         values(rows,:)=[100*model.ObservedYields(:,j),100*model.ModelYields(:,j),model.YieldErrorsBP(:,j)];
         cla(historyAx); plot(historyAx,dates,values(:,1),dates,values(:,2),'--','LineWidth',1.1); grid(historyAx,'on');
-        title(historyAx,sprintf('%d-year yield | weekly RMSE %.1f bp',maturity,model.Fit.RMSE_bp(j)));
+        title(historyAx,sprintf('%d-year yield',maturity)); xlabel(historyAx,'Week');
+        yieldRMSE.Text=sprintf('%dY yield RMSE: %.1f bp (%.3f percentage points)', ...
+            maturity,model.Fit.RMSE_bp(j),model.Fit.RMSE_bp(j)/100);
         ylabel(historyAx,'Yield (%)'); legend(historyAx,'GSW reference','Model','Location','best');
         cla(errorAx); plot(errorAx,dates,values(:,3),'LineWidth',1); yline(errorAx,0,':'); grid(errorAx,'on');
         title(errorAx,'Model minus GSW | above zero means the model yield is too high'); ylabel(errorAx,'Error (bp)');
@@ -411,20 +425,22 @@ refreshRuns([],[]); refit([],[]);
                 runName.Value,string(model.Dates(1),'dd-MMM-yyyy'),string(model.Dates(end),'dd-MMM-yyyy'), ...
                 model.Settings.Sampling,string(model.PricingComplete));
             original=tabs.SelectedTab; originalLambda=lambdaTabs.SelectedTab; originalErrors=errorTabs.SelectedTab;
-            restore=onCleanup(@() restoreTab(original,originalLambda,originalErrors));
-            tabs.SelectedTab=estTab; drawnow; exportapp(fig,fullfile(runDir,'estimation.png'));
-            errorTabs.SelectedTab=rmseTab; drawnow; exportapp(fig,fullfile(runDir,'rate-rmse.png'));
+            originalHistory=historyTabs.SelectedTab;
+            restore=onCleanup(@() restoreTab(original,originalLambda,originalErrors,originalHistory));
+            exportTab(estTab,fullfile(runDir,'estimation.png'));
+            errorTabs.SelectedTab=rmseTab; exportTab(estTab,fullfile(runDir,'rate-rmse.png'));
             if model.PricingComplete
-                tabs.SelectedTab=priceTab; drawnow; exportapp(fig,fullfile(runDir,'pricing.png'));
+                lambdaTabs.SelectedTab=lambdaTimeTab; historyTabs.SelectedTab=yieldHistoryTab;
+                exportTab(priceTab,fullfile(runDir,'pricing.png'));
                 if model.Settings.RollingLambda
-                    lambdaTabs.SelectedTab=lambdaTimeTab; drawnow; exportapp(fig,fullfile(runDir,'lambda-history.png'));
+                    exportTab(priceTab,fullfile(runDir,'lambda-history.png'));
                 end
-                tabs.SelectedTab=premiumTab; drawnow; exportapp(fig,fullfile(runDir,'term-premium.png'));
+                exportTab(premiumTab,fullfile(runDir,'term-premium.png'));
                 selectedPremium=premiumUI.Selection();
                 writetable(struct2table(selectedPremium),fullfile(runDir,'term_premium_view.csv'));
             end
             if ~isempty(calcTab.UserData)
-                tabs.SelectedTab=calcTab; drawnow; exportapp(fig,fullfile(runDir,'calculation.png'));
+                exportTab(calcTab,fullfile(runDir,'calculation.png'));
                 example=calcTab.UserData; save(fullfile(runDir,'calculation_example.mat'),'example');
             end
             clear restore;
@@ -436,8 +452,23 @@ refreshRuns([],[]); refit([],[]);
         saveButton.Enable='on';
     end
 
-    function restoreTab(tab,lambdaTab,errorTab)
-        if isvalid(fig), tabs.SelectedTab=tab; lambdaTabs.SelectedTab=lambdaTab; errorTabs.SelectedTab=errorTab; end
+    function exportTab(tab,path)
+        tabs.SelectedTab=tab; drawnow;
+        try
+            exportapp(fig,path);
+        catch err
+            if ~contains(err.message,'Export unsuccessful'), rethrow(err); end
+            % The renderer can still be switching tabs after drawnow returns.
+            pause(0.25); drawnow;
+            exportapp(fig,path);
+        end
+    end
+
+    function restoreTab(tab,lambdaTab,errorTab,historyTab)
+        if isvalid(fig)
+            tabs.SelectedTab=tab; lambdaTabs.SelectedTab=lambdaTab;
+            errorTabs.SelectedTab=errorTab; historyTabs.SelectedTab=historyTab;
+        end
     end
 
     function refreshRuns(~,~)
