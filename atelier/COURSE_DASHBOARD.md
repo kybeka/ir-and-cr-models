@@ -78,7 +78,9 @@ After estimating the VAR, open **N-Factor → Pricing**. The default two-state m
 | lambda 1 | 1-month short-rate shock | Fixed at zero |
 | lambda 2 | PC1 level shock | Estimated |
 
-Press **Fit risk prices**. Check both boxes to estimate both values together. An unchecked lambda stays in the vector at zero; its factor stays in the VAR. Leaving every box unchecked gives the zero-risk-price comparison. When PC2 and PC3 are added, their risk-price checkboxes appear too, initially unchecked. Choices follow the state names when the number of factors changes.
+Press **Fit risk prices**. A ticked lambda is estimated. An unticked lambda uses the coefficient entered in its **Fixed value** box, which starts at zero. The fixed-value box is disabled while that lambda is being estimated. Check both boxes to estimate both values together, or keep lambda 1 as a supplied coefficient and estimate lambda 2.
+
+If every box is unchecked, the model uses the entered coefficients without estimating any lambdas. Setting all of those values to zero gives the zero-risk-price comparison. When PC2 and PC3 are added, their checkboxes and fixed-value inputs appear too. Choices and fixed values follow the state names when the number of factors changes. These are Pricing controls; PCA and VAR estimation still provide the historical dynamics.
 
 This implements a **constant risk-price vector**, with capital Lambda set to zero in handout equation (10). Lambda 1 and lambda 2 here are components of that vector, not the constant and state-dependent parts of equation (10). Values price one standard-normal shock per model step; they are not interest-rate percentages.
 
@@ -86,11 +88,11 @@ The shock convention matters when fitting only some lambdas. We use a lower-tria
 
 Pricing holds the applied VAR estimates fixed. It uses equation (12), with the short rate as the first state, and fits the selected lambdas by ordinary least squares on GSW yield errors across all matched dates and maturities. GSW zero-coupon yields and the included 1-month rate are required for this pricing step. The monthly FRED and PCs-only choices remain available for estimation.
 
-For constant lambdas, the risk-adjusted intercept is `A - Sigma * lambda`; the transition B is unchanged. Log bond prices are linear in the selected lambdas, so the fit uses a direct least-squares solve. If selected terms cannot be distinguished by the available maturities, the fit reports that problem. The design condition number is shown with the results.
+For constant lambdas, the risk-adjusted intercept is `A - Sigma * lambda`; the transition B is unchanged. Log bond prices are linear in the selected lambdas, so the fit uses a direct least-squares solve after allowing for the supplied fixed coefficients. If selected terms cannot be distinguished by the available maturities, the fit reports that problem. The design condition number is shown with the results.
 
-The charts show the average yield curve, a loss profile for a selected lambda, and observed versus fitted yields at a chosen maturity. A loss profile changes one lambda while holding the other fitted values fixed. RMSE is in basis points and measures the fit within this sample.
+The charts show the average yield curve, a loss profile for a selected lambda, and observed versus fitted yields at a chosen maturity. A loss profile changes one lambda while holding the other coefficients at their current fixed or fitted values. RMSE is in basis points and measures the fit within this sample.
 
-Changing a checkbox clears the previous pricing fit, term-premium view and volatility curve. Changing the VAR sample, factor count or eigenvalue cap also clears them. A display-only switch between original and applied VAR coefficients does not refit pricing; pricing always uses the applied VAR.
+Changing a checkbox or fixed coefficient clears the previous pricing fit, term-premium view and volatility curve. Changing the VAR sample, factor count or eigenvalue cap also clears them. A display-only switch between original and applied VAR coefficients does not refit pricing; pricing always uses the applied VAR.
 
 ### Saving estimates and pricing
 
@@ -105,8 +107,8 @@ Changing a checkbox clears the previous pricing fit, term-premium view and volat
 | `original_parameters.csv`, `original_B.csv`, `original_Omega.csv`, `original_OmegaDF.csv`, `original_sample_fit.csv` | Original OLS coefficients, covariance and fitted pairs. |
 | `applied_parameters.csv`, `applied_B.csv`, `applied_Omega.csv`, `applied_OmegaDF.csv`, `applied_sample_fit.csv` | Applied coefficients, covariance and fitted pairs. |
 | `fit_summary.csv`, `model.mat` | Fit summary and the complete MATLAB model. |
-| `risk_price_selection.csv` | Active states and which lambdas are free, including before a pricing fit. |
-| `risk_prices.csv`, `pricing_shock_loadings.csv` | Fitted lambda vector, fixed-zero terms and the Cholesky shock convention. Written after pricing. |
+| `risk_price_selection.csv` | Active states, which lambdas are free, and entered fixed values, including before a pricing fit. |
+| `risk_prices.csv`, `pricing_shock_loadings.csv` | Fitted and fixed lambda coefficients and the Cholesky shock convention. Written after pricing. |
 | `pricing_fit.csv`, `pricing_summary.csv`, `pricing_yields.csv` | Yield-fit errors, specification, curves, exact rate components, term premiums and observed-minus-model gaps. Written after pricing. |
 
 ## N-Factor: check B after estimation

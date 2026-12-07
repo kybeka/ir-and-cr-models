@@ -1,6 +1,7 @@
 function ui = NFactorPricingPanel(parent,onPricingChanged,onSave)
 % Estimate checked components of the constant risk-price vector.
 theme=weeklyVasicekTheme; estimate=[]; selectedNames={'PC1'};
+fixedByState=struct('ShortRate',0,'PC1',0,'PC2',0,'PC3',0);
 layout=uigridlayout(parent,[1 2]); layout.ColumnWidth={360,'1x'}; layout.ColumnSpacing=16;
 left=uigridlayout(layout,[9 1]); left.Padding=[8 8 8 8]; left.RowSpacing=8;
 left.RowHeight={28,72,72,48,34,64,'1x',34,64};
@@ -8,13 +9,16 @@ uilabel(left,'Text','2. Choose which risks to price','FontSize',18,'Tag','vasice
 formula=uigridlayout(left,[2 1]); formula.Padding=[0 0 0 0]; formula.RowHeight={32,32}; formula.RowSpacing=4;
 vector=uilabel(formula,'Interpreter','latex','FontSize',21,'Tag','vasicek-formula');
 uilabel(formula,'Text','$\log P_t(n)=a_n+B_n^{\top}X_t$','Interpreter','latex','FontSize',19,'Tag','vasicek-formula');
-checks=uigridlayout(left,[4 1]); checks.Padding=[0 0 0 0]; checks.RowSpacing=4;
-riskChecks=cell(1,4);
+checks=uigridlayout(left,[5 2]); checks.Padding=[0 0 0 0]; checks.RowSpacing=4; checks.ColumnWidth={'1x',88};
+uilabel(checks,'Text','Estimate'); uilabel(checks,'Text','Fixed value');
+riskChecks=cell(1,4); fixedInputs=cell(1,4);
 for controlIndex=1:4
     riskChecks{controlIndex}=uicheckbox(checks,'ValueChangedFcn',@selectionChanged);
+    fixedInputs{controlIndex}=uieditfield(checks,'numeric','Value',0,'ValueDisplayFormat','%.5g','ValueChangedFcn',@fixedChanged);
+    fixedInputs{controlIndex}.Tooltip='Coefficient used when this lambda is unchecked. Checked lambdas are estimated instead.';
 end
 uilabel(left,'WordWrap','on','Text', ...
-    'Checked lambdas are estimated; others stay zero. PC1 (level) is the default.');
+    'Tick to estimate. Untick to use the fixed value. The default fixes lambda 1 at zero and estimates lambda 2.');
 fitButton=uibutton(left,'Text','Fit risk prices','Tag','vasicek-primary','ButtonPushedFcn',@runFit);
 status=uilabel(left,'WordWrap','on','VerticalAlignment','top');
 parameterTable=uitable(left,'ColumnName',{'Value / step','Estimated'},'ColumnWidth',{125,90},'ColumnEditable',false);
@@ -30,7 +34,7 @@ profileAx=uiaxes(profileLayout);
 history=uigridlayout(right,[2 1]); history.Layout.Column=[1 2]; history.RowHeight={28,'1x'}; history.Padding=[0 0 0 0];
 maturityChoice=uidropdown(history,'Items',{'No fitted maturity'},'ValueChangedFcn',@drawHistory);
 historyAx=uiaxes(history);
-ui=struct('ModelHost',parent,'RiskChecks',{riskChecks},'VectorFormula',vector,'Parameters',parameterTable, ...
+ui=struct('ModelHost',parent,'RiskChecks',{riskChecks},'FixedInputs',{fixedInputs},'VectorFormula',vector,'Parameters',parameterTable, ...
     'Status',status,'Summary',summary,'FitButton',fitButton,'Fit',@runFit,'SetEstimation',@setEstimation, ...
     'Clear',@clearEstimation,'Selection',@selection,'CurveAxes',curveAx,'ProfileAxes',profileAx, ...
     'HistoryAxes',historyAx,'ProfileChoice',profileChoice,'MaturityChoice',maturityChoice,'SaveButton',saveButton);
@@ -47,17 +51,20 @@ clearEstimation;
     function updateControls
         names={'ShortRate','PC1'};
         if ~isempty(estimate), names=estimate.Data.StateNames; end
-        K=numel(names); heights=repmat({0},1,4); heights(1:K)={28};
-        checks.RowHeight=heights; rows=left.RowHeight; rows{3}=32*K; left.RowHeight=rows;
+        K=numel(names); heights=repmat({0},1,5); heights{1}=18; heights(2:K+1)={28};
+        checks.RowHeight=heights; rows=left.RowHeight; rows{3}=34+28*K; left.RowHeight=rows;
         labels=cell(1,K); entries=cell(1,K);
         for j=1:4
-            riskChecks{j}.Visible='off'; riskChecks{j}.Enable='off';
+            riskChecks{j}.Visible='off'; riskChecks{j}.Enable='off'; fixedInputs{j}.Visible='off'; fixedInputs{j}.Enable='off';
             if j>K, continue; end
-            riskChecks{j}.Visible='on';
+            riskChecks{j}.Visible='on'; fixedInputs{j}.Visible='on';
             if ~isempty(estimate), riskChecks{j}.Enable='on'; end
+            if ~isfield(fixedByState,names{j}), fixedByState.(names{j})=0; end
             label=stateLabel(names{j}); labels{j}=sprintf('λ%d',j);
             riskChecks{j}.Text=sprintf('λ%d · %s',j,label);
-            riskChecks{j}.Value=ismember(names{j},selectedNames); entries{j}='0';
+            riskChecks{j}.Value=ismember(names{j},selectedNames); fixedInputs{j}.Value=fixedByState.(names{j});
+            entries{j}=sprintf('%.5g',fixedInputs{j}.Value);
+            if ~isempty(estimate) && ~riskChecks{j}.Value, fixedInputs{j}.Enable='on'; end
             if riskChecks{j}.Value, entries{j}=sprintf('\\lambda_{%d}',j); end
         end
         vector.Text=sprintf('$\\lambda=(%s)^{\\top}$',strjoin(entries,',\\ '));
@@ -66,7 +73,7 @@ clearEstimation;
         parameterTable.ColumnName={['Value / ',step],'Estimated'};
         for j=1:K
             free(j)=riskChecks{j}.Value;
-            if ~free(j), values{j}=0; end
+            if ~free(j), values{j}=fixedInputs{j}.Value; end
         end
         if isempty(parent.UserData), parameterTable.Data=[values,num2cell(free)]; end
         fitButton.Enable='off'; saveButton.Enable='off';
@@ -86,8 +93,10 @@ clearEstimation;
     function tableValue=selection
         names={'ShortRate','PC1'};
         if ~isempty(estimate), names=estimate.Data.StateNames; end
-        free=ismember(names,selectedNames)';
-        tableValue=table((1:numel(names))',string(names(:)),free,'VariableNames',{'LambdaIndex','State','Estimated'});
+        free=ismember(names,selectedNames)'; fixed=zeros(numel(names),1);
+        for j=1:numel(names), fixed(j)=fixedByState.(names{j}); end
+        tableValue=table((1:numel(names))',string(names(:)),free,fixed, ...
+            'VariableNames',{'LambdaIndex','State','Estimated','FixedValue'});
     end
 
     function selectionChanged(~,~)
@@ -100,6 +109,13 @@ clearEstimation;
         clearPricing(true); updateControls;
     end
 
+    function fixedChanged(~,~)
+        if isempty(estimate), return; end
+        names=estimate.Data.StateNames;
+        for j=1:numel(names), fixedByState.(names{j})=fixedInputs{j}.Value; end
+        clearPricing(true); updateControls;
+    end
+
     function runFit(~,~)
         if isempty(estimate), updateControls; return; end
         fitButton.Enable='off'; clearPricing(false); status.Text='Fitting the checked risk prices...'; drawnow;
@@ -107,16 +123,16 @@ clearEstimation;
             assert(strcmp(estimate.Settings.Source,'GSW'),'Choose GSW yields for zero-coupon pricing.');
             assert(strcmp(estimate.Data.StateNames{1},'ShortRate'),'Include the 1-month short rate in the state vector before pricing.');
             mask=selection; d=estimate.Data; v=estimate.VAR;
-            candidate=fitNFactorRiskPrices(v.A,v.B,v.Omega,d.States,d.PCA.Maturities,d.PCA.Levels/100,d.Delta,mask.Estimated);
+            candidate=fitNFactorRiskPrices(v.A,v.B,v.Omega,d.States,d.PCA.Maturities,d.PCA.Levels/100,d.Delta,mask.Estimated,mask.FixedValue);
             candidate.Dates=d.Dates; candidate.StateNames=d.StateNames; candidate.Selection=mask;
             parent.UserData=candidate;
             parameterTable.Data=[num2cell(candidate.Lambda),num2cell(candidate.FreeMask)];
             step=riskStep(candidate.Delta);
             status.Text=sprintf('Estimated lambdas: %d\nYield RMSE: %.3f bp\nValues are per %s.', ...
                 sum(candidate.FreeMask),candidate.YieldRMSE,step);
-            summary.Text=sprintf(['OLS | %d dates x %d maturities | %s to %s\n', ...
+            summary.Text=sprintf(['%s | %d dates x %d maturities | %s to %s\n', ...
                 'Step: 1 %s | Applied VAR held fixed | Design condition: %.3g | In-sample fit'], ...
-                numel(candidate.Dates),numel(candidate.Maturities),string(candidate.Dates(1),'dd-MMM-yyyy'), ...
+                candidate.Method,numel(candidate.Dates),numel(candidate.Maturities),string(candidate.Dates(1),'dd-MMM-yyyy'), ...
                 string(candidate.Dates(end),'dd-MMM-yyyy'),step,candidate.DesignCondition);
             cla(curveAx); plot(curveAx,candidate.Maturities,100*mean(candidate.ObservedYields,1),'o-','Color',theme.Observed,'LineWidth',1.6);
             hold(curveAx,'on'); plot(curveAx,candidate.Maturities,100*mean(candidate.ModelYields,1),'s-','Color',theme.Model,'LineWidth',1.6);
@@ -151,12 +167,12 @@ clearEstimation;
     function drawProfile(~,~)
         f=parent.UserData; if isempty(f), return; end
         cla(profileAx);
-        if isempty(f.ProfileIndices), title(profileAx,'All lambdas fixed at zero'); return; end
+        if isempty(f.ProfileIndices), title(profileAx,'All lambdas use fixed coefficients'); return; end
         j=profileChoice.Value; k=f.ProfileIndices(j);
         plot(profileAx,f.ProfileGrids(:,j),f.ProfileRMSE(:,j),'Color',theme.Lambda,'LineWidth',1.7);
         xline(profileAx,f.Lambda(k),'--','Color',theme.Reference); grid(profileAx,'on');
         xlabel(profileAx,sprintf('\\lambda_%d (per model step)',k)); ylabel(profileAx,'Yield RMSE (bp)');
-        title(profileAx,'Other lambdas held at their fitted values');
+        title(profileAx,'Other coefficients held fixed');
     end
 
     function clearPricing(notify)

@@ -1,8 +1,10 @@
 # Checking the MATLAB scripts
 
-Run `checkNFactorRiskPrices` for selected constant risk prices. It compares the scalar recursion with Vasicek, recovers known lambda vectors from separate bond recursions, compares selected fits with a stacked least-squares solve, and checks zero prices of risk, full shock covariance, extra factors, term-premium identities and invalid inputs.
+Run `checkNFactorRiskPrices` for selected constant risk prices. It compares the scalar recursion with Vasicek, recovers known lambda vectors from separate bond recursions, compares selected fits with a stacked least-squares solve, and checks zero prices of risk, full shock covariance, extra factors, term-premium identities and invalid inputs. Nonzero fixed coefficients are checked against a separate regression with their contribution removed; free coefficients ignore their stored fixed inputs.
 
-Run `checkNFactorPricingDashboard` for the full course window. It checks the level-only default, fitting both lambdas, fixed-zero terms, unchanged VAR/PCA/Vasicek results, loss profiles, factor expansion, linked premium and volatility views, clearing old results, and saved checkbox choices and coefficients.
+Run `checkNFactorPricingDashboard` for the full course window. It checks the level-only default, fitting both lambdas, fixed-value inputs, unchanged VAR/PCA/Vasicek results, loss profiles, factor expansion, linked premium and volatility views, clearing old results, and saved checkbox choices and coefficients. Fixed values must survive factor-count and cap changes, and an all-fixed model uses the entered values without estimating them.
+
+The fixed-coefficient checks passed in MATLAB R2026a on December 7, 2026, including the full dashboard flow and existing estimation checks. Nonzero fixed inputs, ignored inputs for free coefficients, saved values and unchanged default fits were verified. Code analysis was clean.
 
 The pricing checks and the existing N-Factor estimation, cap and volatility checks passed in MATLAB R2026a on December 7, 2026. Code analysis was clean. Pricing, term-premium and volatility views were rendered and checked. With the default 2001-2026 sample, lambda 2 alone is about -0.11090 and yield RMSE is 52.7263 bp. Fitting both gives roughly [-0.04958, -0.05887] and 51.9677 bp. These are in-sample fits using the stated Cholesky shock convention.
 

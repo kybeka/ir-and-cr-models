@@ -273,7 +273,7 @@ clearTransition;
         if isempty(model), return; end
         model.Pricing=result; model.PricingSelection=pricingUI.Selection(); parent.UserData=model;
         if isempty(result)
-            status.Text='N-Factor | Risk-price choices changed. Refit pricing; VAR estimates are unchanged.';
+            status.Text='N-Factor | Risk-price settings changed. Refit pricing; VAR estimates are unchanged.';
             return;
         end
         premium.UserData=result;

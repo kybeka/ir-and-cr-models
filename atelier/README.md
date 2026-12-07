@@ -66,7 +66,7 @@ Open the course dashboard and select **N-Factor → Estimation**. Press **Estima
 
 The calculation estimates the intercept A, the transition matrix B, and the full shock covariance Omega. The results show their units, fitted values, residuals, B's eigenvalues and its decomposition. **Sample dates** records the actual days used. The weekly setting recalculates PCA from matched weekly yield observations.
 
-Then open **Pricing** and press **Fit risk prices**. By default, lambda 1 (short-rate risk) stays at zero and lambda 2 (PC1 level risk) is estimated. Tick both to fit both. The fitted coefficients also populate **Term premium** and **Volatility**.
+Then open **Pricing** and press **Fit risk prices**. By default, lambda 1 (short-rate risk) is a fixed coefficient of zero and lambda 2 (PC1 level risk) is estimated. Untick a lambda to enter its fixed value; tick it to estimate it. The fitted coefficients also populate **Term premium** and **Volatility**.
 
 **Save estimates** or **Save run** keeps the aligned data, PCA basis, VAR fits, risk-price choices and completed pricing together. This version uses constant risk prices. See the [detailed guide](COURSE_DASHBOARD.md#n-factor-estimate-pca-and-var).
 

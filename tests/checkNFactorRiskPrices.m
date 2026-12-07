@@ -37,6 +37,15 @@ assert(abs(level.ProfileRMSE(51)-level.YieldRMSE)<1e-8);
 levelTruth=directYields(A,B,Sigma,[0;-.15],states,tau,Delta);
 recovered=fitNFactorRiskPrices(A,B,Omega,states,tau,levelTruth,Delta,[false true]);
 assert(abs(recovered.Lambda(2)+.15)<1e-10 && recovered.Lambda(1)==0);
+fixed=fitNFactorRiskPrices(A,B,Omega,states,tau,yields,Delta,[false true],[truth(1);99]);
+assert(fixed.Lambda(1)==truth(1) && abs(fixed.Lambda(2)-truth(2))<1e-10);
+assert(fixed.FixedValues(2)==99,'A free coefficient must ignore its stored fixed input.');
+fixedTarget=yields-fixed.ExactRateYields-truth(1)*fixed.Exposure(:,1)';
+assert(abs(fixed.Lambda(2)-stacked\fixedTarget(:))<1e-10);
+allFixed=fitNFactorRiskPrices(A,B,Omega,states,tau,yields,Delta,[false false],truth);
+assert(isequal(allFixed.Lambda,truth) && allFixed.YieldRMSE<1e-8);
+assert(allFixed.Method=="Fixed risk prices" && isempty(allFixed.ProfileIndices));
+assert(max(abs(allFixed.TermPremium+allFixed.ExactRateYields-allFixed.ModelYields),[],'all')<1e-14);
 for K=[3 4]
     transition=diag(linspace(.85,.99,K)); transition(1,2)=.025;
     drift=ones(K,1)*1e-5; shock=diag(linspace(.001,.003,K)); x=repmat(states(:,1),1,K);
@@ -46,6 +55,8 @@ for K=[3 4]
     assert(abs(fitted.Lambda(2)+.1)<1e-10 && all(fitted.Lambda(~mask)==0));
 end
 bad={@() fitNFactorRiskPrices(A,B,Omega,states,tau,yields,Delta,true), ...
+    @() fitNFactorRiskPrices(A,B,Omega,states,tau,yields,Delta,[false true],[0 NaN]), ...
+    @() fitNFactorRiskPrices(A,B,Omega,states,tau,yields,Delta,[false true],0), ...
     @() fitNFactorRiskPrices(A,B,[1 2;2 1],states,tau,yields,Delta,[true true]), ...
     @() fitNFactorRiskPrices(A,B,[1 .2;0 1],states,tau,yields,Delta,[true true]), ...
     @() fitNFactorRiskPrices(A,B,Omega,states,.01,states(:,1),Delta,[true true]), ...
