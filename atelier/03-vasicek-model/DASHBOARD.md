@@ -92,6 +92,8 @@ Tick **Rolling lambda**, choose **Window length (weeks)**, and press **2. Fit pr
 
 For a window ending this Friday, the app fits lambda using that week's data and the preceding weeks in the window. It then moves forward one week and fits again. It uses the selected maturities and the same yield-error or price-error objective throughout.
 
+The minimum rolling-lambda window is **10 weeks**.
+
 - Theta, rbar, and sigma stay fixed at the full chosen sample's step 1 estimates. Only lambda rolls.
 - The window needs the specified number of consecutive matched weeks. No partial windows are fitted. A missing week breaks windows until enough consecutive weeks are available again.
 - The first window-length-minus-one weeks have no rolling estimate. Those weeks and any broken windows are excluded from the pricing averages, errors, and curve selectors. Gaps stay visible in the charts.

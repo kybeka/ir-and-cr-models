@@ -1,7 +1,7 @@
 function rolling = rollingWeeklyVasicekLambda(dates,base,sensitivity,tau,yields,objective,windowWeeks)
 % Each fit uses W consecutive weekly dates, including the labelled end date.
 % A missing week invalidates a window; it never becomes a longer window silently.
-validateattributes(windowWeeks,{'double'},{'scalar','finite','integer','>=',12});
+validateattributes(windowWeeks,{'double'},{'scalar','finite','integer','>=',10});
 assert(numel(dates)>=windowWeeks,'The window is longer than the available pricing sample. Choose fewer weeks.');
 assert(all(days(diff(dates))>0),'Pricing dates must be distinct and increasing.');
 assert(all(mod(days(diff(dates)),7)==0),'Pricing dates must be aligned weekly labels.');

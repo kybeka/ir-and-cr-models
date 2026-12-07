@@ -22,6 +22,12 @@ for objective={'Yield errors','Price errors'}
     full=fitWeeklyVasicekLambda(base,sensitivity,tau,yields,objective{1});
     one=rollingWeeklyVasicekLambda(dates,base,sensitivity,tau,yields,objective{1},N);
     assert(abs(one.Lambda(end)-full.Lambda)<1e-10);
+    % The minimum window is ten weeks, including under price fitting.
+    rows=1:10;
+    ten=rollingWeeklyVasicekLambda(dates(rows),base(rows,:),sensitivity,tau,yields(rows,:),objective{1},10);
+    direct=fitWeeklyVasicekLambda(base(rows,:),sensitivity,tau,yields(rows,:),objective{1});
+    assert(all(isnan(ten.Lambda(1:9))) && abs(ten.Lambda(10)-direct.Lambda)<1e-10);
+    assert(ten.WindowStart(10)==dates(1));
 end
 priceWindows=rollingWeeklyVasicekLambda(dates,base,sensitivity,tau,yields,'Price errors',W);
 for last=[W N]

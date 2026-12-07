@@ -70,7 +70,7 @@ rollingCheck=uicheckbox(rollingControls,'Text','Rolling lambda','Value',false,'T
     'Refit lambda over trailing windows. Theta, rbar and sigma stay fixed at their full-sample step 1 estimates.');
 rollingCheck.Layout.Row=2; rollingCheck.Layout.Column=1;
 labelAt(rollingControls,'Window length (weeks)',1,2);
-windowWeeks=uispinner(rollingControls,'Value',260,'Limits',[12 5200],'Step',1,'RoundFractionalValues','on','Enable','off');
+windowWeeks=uispinner(rollingControls,'Value',260,'Limits',[10 5200],'Step',1,'RoundFractionalValues','on','Enable','off');
 windowWeeks.Layout.Row=2; windowWeeks.Layout.Column=2;
 priceButton=uibutton(pl,'Text','2. Fit pricing','ButtonPushedFcn',@fitPricing);
 pricingSummary=uilabel(pl,'WordWrap','on','FontSize',13);

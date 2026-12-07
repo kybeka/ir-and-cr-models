@@ -65,6 +65,7 @@ figCleanup=onCleanup(@() delete(ui.Figure)); y=ui.Figure.UserData;
 assert(y.PricingComplete && strcmp(y.Settings.Objective,'Yield errors'));
 assert(y.YieldRMSE<=m.YieldRMSE+1e-8);
 assert(~y.Settings.RollingLambda);
+assert(ui.WindowWeeks.Limits(1)==10);
 assert(ui.CalculationTab.UserData.Numbers.PredictedRate==y.Fitted(end));
 ui.CalculationStage.Value='Pricing'; feval(ui.CalculationStage.ValueChangedFcn,ui.CalculationStage,[]);
 assert(abs(ui.CalculationTab.UserData.Numbers.Price-y.ModelPrices(end,end))<1e-12);
