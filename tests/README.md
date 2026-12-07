@@ -1,5 +1,7 @@
 # Checking the MATLAB scripts
 
+Run `checkCourseDashboard` for the combined course window. It compares the new PCA calculation with the original script for GSW and FRED, on both levels and changes. It also checks that PCA and Vasicek keep separate results, that embedded ten-week pricing and both save actions work, that unfinished tabs contain no analysis, that another window stays open, and that the standalone Vasicek launcher still works. These checks passed on December 7, 2026.
+
 Run `checkWeeklyVasicekRMSE` for the Estimation tab's rate RMSE. Known errors check units, the difference from sigma, trailing windows, missing calendar weeks, and long windows. The dashboard checks that changing the error window preserves all fitted parameters and pricing, that plotted and saved values agree, that older saves still load, and that changing the sample clears the old RMSE plot.
 
 The RMSE, weekly sample, and rolling-lambda checks passed on December 7, 2026. MATLAB code analysis reported no issues in the changed model functions. The RMSE dashboard was rendered and visually checked. The default full-sample rate RMSE is 13.4954 bp; the final 52-week window is about 4.86 bp. These are errors within the fitted sample.

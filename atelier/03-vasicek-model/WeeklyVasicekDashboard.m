@@ -1,15 +1,24 @@
-function ui = WeeklyVasicekDashboard(dataDir,outputDir)
+function ui = WeeklyVasicekDashboard(dataDir,outputDir,parent)
 % Three project stages, with worked calculations first and saved runs last.
 root=fileparts(fileparts(fileparts(mfilename('fullpath'))));
 if nargin<1, dataDir=fullfile(root,'data','raw'); end
 if nargin<2, outputDir=fullfile(root,'results','generated','vasicek-dashboard','runs'); end
+if nargin<3, parent=[]; end
 theme=weeklyVasicekTheme;
-fig=uifigure('Name','Weekly Vasicek | Estimation, Pricing and Term Premium','Position',[60 50 1400 900]);
-rootLayout=uigridlayout(fig,[4 1]); rootLayout.RowHeight={36,125,32,'1x'};
+embedded=~isempty(parent);
+if embedded
+    assert(isa(parent,'matlab.ui.container.Tab'),'The Vasicek parent must be a tab.');
+    fig=ancestor(parent,'figure'); modelHost=parent;
+else
+    fig=uifigure('Name','Weekly Vasicek | Estimation, Pricing and Term Premium','Position',[60 50 1400 900]);
+    modelHost=fig;
+end
+rootLayout=uigridlayout(modelHost,[4 1]); rootLayout.RowHeight={36,125,32,'1x'};
 rootLayout.Padding=[16 12 16 12]; rootLayout.RowSpacing=8; rootLayout.Tag='vasicek-canvas';
 header=uigridlayout(rootLayout,[1 2]); header.Padding=[4 0 4 0]; header.ColumnWidth={'1x',360};
 uilabel(header,'Text','Weekly Vasicek','FontSize',22,'FontWeight','bold','Tag','vasicek-heading');
 uilabel(header,'Text','1-month Treasury rates  /  weekly step 1/52','HorizontalAlignment','right','FontSize',12);
+if embedded, rootLayout.RowHeight={0,125,32,'1x'}; header.Visible='off'; end
 controls=uigridlayout(rootLayout,[3 8]);
 controls.RowHeight={22,30,30}; controls.ColumnWidth={145,155,140,140,185,155,140,'1x'};
 labelAt(controls,'Pricing data',1,1); labelAt(controls,'Short rate',1,2);
@@ -34,8 +43,14 @@ labelAt(controls,'Run name',3,6);
 runName=uieditfield(controls,'text','Value','My experiment'); runName.Layout.Row=3; runName.Layout.Column=[7 8];
 status=uilabel(rootLayout,'Text','Estimating the weekly rate...','WordWrap','on');
 tabs=uitabgroup(rootLayout);
-calcTab=uitab(tabs,'Title','Calculations'); estTab=uitab(tabs,'Title','Estimation');
-priceTab=uitab(tabs,'Title','Pricing'); premiumTab=uitab(tabs,'Title','Term premium'); compareTab=uitab(tabs,'Title','Saved runs');
+if embedded
+    estTab=uitab(tabs,'Title','Estimation'); priceTab=uitab(tabs,'Title','Pricing');
+    premiumTab=uitab(tabs,'Title','Term premium'); calcTab=uitab(tabs,'Title','Calculations');
+else
+    calcTab=uitab(tabs,'Title','Calculations'); estTab=uitab(tabs,'Title','Estimation');
+    priceTab=uitab(tabs,'Title','Pricing'); premiumTab=uitab(tabs,'Title','Term premium');
+end
+compareTab=uitab(tabs,'Title','Saved runs');
 premiumUI=weeklyVasicekPremiumPanel(premiumTab,@showPremiumCalculation,theme);
 
 %% Estimation: useful units first, followed by the exact values used in the equations.
@@ -152,7 +167,7 @@ rateControls={from,to,sampling};
 for controlIndex=1:numel(rateControls), rateControls{controlIndex}.ValueChangedFcn=@markDirty; end
 pricingControls={objective,matList,rollingCheck,windowWeeks};
 for controlIndex=1:numel(pricingControls), pricingControls{controlIndex}.ValueChangedFcn=@markPricingDirty; end
-ui=struct('Figure',fig,'Tabs',tabs,'From',from,'To',to,'Sampling',sampling,'Objective',objective, ...
+ui=struct('Figure',fig,'ModelHost',modelHost,'Tabs',tabs,'From',from,'To',to,'Sampling',sampling,'Objective',objective, ...
     'Maturities',matList,'HistoryChoice',historyChoice,'CurveView',curveView,'CurveWeek',curveWeek, ...
     'Status',status,'ReadableParameters',readable,'PricingSummary',pricingSummary,'ErrorAxes',errorAx, ...
     'CurveAxes',curveAx,'RunName',runName,'RunsTable',runsTable,'CompareA',compareA,'CompareB',compareB,'CompareNote',compareNote, ...
@@ -191,7 +206,7 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
         model=estimate; model.Settings=readSettings();
         clearPricing('Pricing inputs changed. Press 2. Fit pricing. Step 1 is unchanged.');
         calculationStageChanged([],[]);
-        fig.UserData=model; status.Text='Step 1 is ready. Pricing inputs changed; fit pricing again or save step 1 only.';
+        modelHost.UserData=model; status.Text='Step 1 is ready. Pricing inputs changed; fit pricing again or save step 1 only.';
     end
 
     function refit(~,~)
@@ -226,7 +241,7 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
             title(resAx,'Weekly regression errors'); ylabel(resAx,'Error (bp)');
             drawRateRMSE;
             clearPricing(model.PricingMessage);
-            dirty=false; fig.UserData=model;
+            dirty=false; modelHost.UserData=model;
             calculationStageChanged([],[]);
             priceButton.Enable='on'; saveButton.Enable='on';
             status.Text=sprintf('Step 1 ready | %s to %s | %s | %d weekly observations. Pricing is a separate step.', ...
@@ -244,7 +259,7 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
         estimate.RateRMSEHistory=weeklyVasicekRMSE(estimate.PairDates,estimate.Residual,rmseWeeks.Value);
         model.Settings.RateRMSEWindowWeeks=rmseWeeks.Value;
         model.RateRMSEHistory=estimate.RateRMSEHistory;
-        fig.UserData=model; drawRateRMSE;
+        modelHost.UserData=model; drawRateRMSE;
     end
 
     function drawRateRMSE
@@ -295,12 +310,12 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
             if ismember(previous,historyChoice.Items), historyChoice.Value=previous; else, historyChoice.Value=historyChoice.Items{end}; end
             historyChoice.Enable='on';
             curveWeek.Items=cellstr(string(model.PricingDates,'yyyy-MM-dd')); curveWeek.Value=curveWeek.Items{end};
-            drawCurve([],[]); drawHistory([],[]); premiumUI.Update(model); calculationStageChanged([],[]); fig.UserData=model;
+            drawCurve([],[]); drawHistory([],[]); premiumUI.Update(model); calculationStageChanged([],[]); modelHost.UserData=model;
             status.Text=sprintf('All three parts ready | pricing: %s to %s | %s | historical fits.', ...
                 string(model.PricingDates(1),'dd-MMM-yyyy'),string(model.PricingDates(end),'dd-MMM-yyyy'),model.Settings.Sampling);
         catch err
             model=estimate; model.Settings=readSettings(); model.PricingMessage=['Pricing unavailable: ',err.message];
-            clearPricing(model.PricingMessage); fig.UserData=model;
+            clearPricing(model.PricingMessage); modelHost.UserData=model;
             calculationStageChanged([],[]);
             status.Text=['Step 1 is ready and can be saved. ',model.PricingMessage];
         end
@@ -392,6 +407,7 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
     end
 
     function showPremiumCalculation(week,maturity)
+        if embedded, parent.Parent.SelectedTab=parent; end
         calcStage.Value='Term premium'; calculationStageChanged([],[]);
         calcWeek.Value=week; calcMaturity.Value=maturity; drawCalculation([],[]);
         tabs.SelectedTab=calcTab;
@@ -437,13 +453,14 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
         saveButton.Enable='off'; status.Text='Saving a new run...'; drawnow;
         try
             runDir=saveWeeklyVasicekRun(model,outputDir,runName.Value);
-            setappdata(fig,'LastSavedRun',runDir);
+            setappdata(modelHost,'LastSavedRun',runDir);
             status.Text=sprintf('Run: %s | %s to %s | %s | rates estimated; pricing fitted: %s', ...
                 runName.Value,string(model.Dates(1),'dd-MMM-yyyy'),string(model.Dates(end),'dd-MMM-yyyy'), ...
                 model.Settings.Sampling,string(model.PricingComplete));
             original=tabs.SelectedTab; originalLambda=lambdaTabs.SelectedTab; originalErrors=errorTabs.SelectedTab;
             originalHistory=historyTabs.SelectedTab;
-            restore=onCleanup(@() restoreTab(original,originalLambda,originalErrors,originalHistory));
+            originalProject=[]; if embedded, originalProject=parent.Parent.SelectedTab; end
+            restore=onCleanup(@() restoreTab(original,originalLambda,originalErrors,originalHistory,originalProject));
             exportTab(estTab,fullfile(runDir,'estimation.png'));
             errorTabs.SelectedTab=rmseTab; exportTab(estTab,fullfile(runDir,'rate-rmse.png'));
             if model.PricingComplete
@@ -470,6 +487,7 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
     end
 
     function exportTab(tab,path)
+        if embedded, parent.Parent.SelectedTab=parent; end
         tabs.SelectedTab=tab; drawnow;
         % Native controls finish painting just after the tab becomes visible.
         pause(0.15);
@@ -483,10 +501,11 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
         end
     end
 
-    function restoreTab(tab,lambdaTab,errorTab,historyTab)
+    function restoreTab(tab,lambdaTab,errorTab,historyTab,projectTab)
         if isvalid(fig)
             tabs.SelectedTab=tab; lambdaTabs.SelectedTab=lambdaTab;
             errorTabs.SelectedTab=errorTab; historyTabs.SelectedTab=historyTab;
+            if embedded, parent.Parent.SelectedTab=projectTab; end
         end
     end
 

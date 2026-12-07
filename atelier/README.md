@@ -1,5 +1,12 @@
 # Using the atelier scripts
 
+For one window covering the project, launch [CourseDashboard.m](CourseDashboard.m). The [course dashboard guide](COURSE_DASHBOARD.md) explains PCA, the nested Vasicek stages, and the two sections prepared for later class work.
+
+```matlab
+addpath('atelier');
+CourseDashboard;
+```
+
 Open one of these files in MATLAB and click **Run**. Each script finds the data automatically. You do not need to move CSV files around.
 
 The [walkthrough](WALKTHROUGH.md) explains each script's results in plain English, with examples and things to try as you go.

@@ -4,7 +4,14 @@ Notes, MATLAB code, and data for the atelier part of the course at USI.
 
 ## Where to start
 
-For an interactive view, open the [MATLAB dashboard](atelier/03-vasicek-model/DASHBOARD.md): follow the formulas, estimate weekly rates, fit bond prices, extract the term premium, and save named runs to compare later.
+Start with the [course dashboard](atelier/COURSE_DASHBOARD.md): PCA and Vasicek in one MATLAB window, with Stochastic Volatility and N-Factor tabs ready for later work.
+
+```matlab
+addpath('atelier');
+CourseDashboard;
+```
+
+The [standalone Vasicek dashboard](atelier/03-vasicek-model/DASHBOARD.md) is still available: follow the formulas, estimate weekly rates, fit bond prices, extract the term premium, and save named runs to compare later.
 
 **Current exercise:** [weekly Vasicek estimation](atelier/03-vasicek-model/WEEKLY_EXERCISE.md), using the 1-month Treasury rate. Start here to estimate `theta` and `rbar` from equation (3).
 
@@ -22,11 +29,11 @@ Use the [step-by-step walkthrough](atelier/WALKTHROUGH.md) alongside the scripts
 | --- | --- |
 | [1. Yield curves](atelier/01-yield-curves/InteractiveYieldCurve.m) | Shows how US Treasury yields changed over time. You can play the chart and save a video. |
 | [2. PCA](atelier/02-principal-component-analysis/YieldCurvePCA.m) | Finds the main patterns in how the yield curve moves. |
-| [3. Vasicek](atelier/03-vasicek-model/VasicekCalibration.m) | Fits a short-rate model and compares its predicted yields with the data. |
+| [3. Weekly Vasicek](atelier/03-vasicek-model/WeeklyVasicekDashboard.m) | Estimates weekly rates, fits bond pricing, and extracts the term premium. |
 
 ## What is in each folder?
 
-- `atelier/`: the three MATLAB scripts and [how to use them](atelier/README.md).
+- `atelier/`: the course dashboard, standalone scripts, and [how to use them](atelier/README.md).
 - `materials/tutorials/`: tutorial PDFs [1](materials/tutorials/tutorial-01.pdf), [2](materials/tutorials/tutorial-02.pdf), [3](materials/tutorials/tutorial-03.pdf), and [4](materials/tutorials/tutorial-04.pdf).
 - `data/raw/`: the original CSV files. See [where the data came from](data/README.md).
 - `results/provided/pca/`: [PCA results shared separately](results/provided/pca/README.md).
