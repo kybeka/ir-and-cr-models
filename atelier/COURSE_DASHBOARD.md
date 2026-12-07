@@ -37,3 +37,29 @@ PCA and Vasicek keep separate settings and results. PCA uses monthly observation
 ## What has not been combined yet
 
 The earlier interactive yield-curve animation remains a standalone script. Stochastic Volatility and N-Factor are placeholders, ready to fill in as the course work develops. This first pass combines navigation and the two working analysis sections; it does not add a common calibration or force them to use the same sample.
+
+## N-Factor: check B after estimation
+
+The transition-matrix calculation is ready in `04-n-factor-model/analyzeVAR1Transition.m`. The N-Factor tab still has no fitted VAR, so there are no estimated eigenvalues to report yet. The calculation accepts any number of state variables, including PC1 alone, then PC1-PC2 and PC1-PC2-PC3, or a vector that also contains the short rate.
+
+For the column-vector equation `x_t = A + B*x_(t-1) + u_t`, run this after fitting B:
+
+```matlab
+addpath('atelier/04-n-factor-model');
+diagnostics = analyzeVAR1Transition(B);
+diagnostics.EigenvalueTable
+diagnostics.SpectralRadius
+diagnostics.Stability
+diagnostics.V
+diagnostics.D
+```
+
+The eigenvalues solve `B*v_i = lambda_i*v_i`. The spectral radius is `max(abs(lambda_i))`. A VAR(1) is stable when this is strictly below one. Negative and complex eigenvalues are allowed; it is their absolute values that matter. This is a check of the fitted dynamics, separate from forecasting accuracy. See [MATLAB's VAR estimation guide](https://www.mathworks.com/help/econ/var-model-estimation.html).
+
+When B has a usable eigenvector basis, its decomposition is `B = V*D/V`, meaning `V*D*inv(V)`, with D diagonal. The calculation uses a linear solve rather than explicitly forming an inverse. B need not be symmetric, so using `V'` instead of `inv(V)` is generally wrong. The PCA covariance decomposition is a different calculation. See [MATLAB's eigenvalue documentation](https://www.mathworks.com/help/matlab/ref/eig.html).
+
+The helper checks the eigenvector condition number and the reconstruction error. If the condition number exceeds `1/sqrt(eps)`, it uses the Schur form `B = Q*T*Q'` instead and explains why. Q is unitary and T is upper triangular; this remains available for a matrix without enough independent eigenvectors. An unreliable eigenbasis does not by itself mean an unstable VAR. See [MATLAB's comparison of the two decompositions](https://www.mathworks.com/help/matlab/math/eigenvalues.html).
+
+`IsStable` reports the strict computed condition `SpectralRadius < 1`. `Stability` adds a numerical flag when the radius is within `1e-8` of one, so a nearly unit-root result is labelled **Near unit boundary**. This tolerance is not a confidence interval. Both the margin to one and the tolerance are returned; an optional second argument changes the tolerance.
+
+Use the fitted VAR transition matrix B here, not the PCA loading matrix or covariance matrix. Selecting the actual state vector and aligning its dates and frequency remain part of the VAR estimation step.
