@@ -2,6 +2,11 @@
 
 All input files are in `raw/`. Keep their filenames and column names as they are: the scripts use them to find the right data.
 
+Optional authenticated FRED downloads are kept as separate snapshots in the
+ignored `private/fred-snapshots/` folder. They include provenance and original daily
+quotes. The supplied `raw/` files remain the reproducible class comparison.
+See the [connection instructions](../atelier/PRESENTATION.md#optional-fred-connection).
+
 ## Daily Treasury comparison data
 
 [`raw/us_treasury_yields.csv`](raw/us_treasury_yields.csv) is the snapshot shared alongside the other group's dashboard, kept unchanged. It contains 6,735 dates from 3 January 2000 through 7 December 2026 and 11 FRED Treasury series from one month to 30 years. The one-month series starts on 31 July 2001. Its overlapping one-month observations match our saved `DGS1MO.csv`.

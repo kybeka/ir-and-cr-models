@@ -4,7 +4,9 @@ Notes, MATLAB code, and data for the atelier part of the course at USI.
 
 ## Where to start
 
-Start with the [course dashboard](atelier/COURSE_DASHBOARD.md): PCA, Vasicek and PCA-based N-Factor estimation in one MATLAB window. Stochastic Volatility is prepared for later work.
+Start with the [course dashboard](atelier/COURSE_DASHBOARD.md). Its guided presentation covers PCA, weekly Vasicek, continuous-time theory, N-Factor estimation, term premiums and two historical event studies. Choose **Full workspace** for the detailed controls and diagnostics.
+
+For a presentation without MATLAB, open [presentation/index.html](presentation/index.html) in a browser. It includes the saved calculations, charts and fonts and works offline. The [presentation walkthrough](atelier/PRESENTATION.md) explains the sequence and results.
 
 The dashboard starts with the [shared-code comparison setup](atelier/CALCULATION_COMPARISON.md): daily FRED data, plain or anchored OLS, and matching weekly pricing calculations. The original GSW inputs remain selectable.
 

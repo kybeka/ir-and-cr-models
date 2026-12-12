@@ -4,6 +4,7 @@ if nargin<1, previewDir=''; end
 root=fileparts(fileparts(mfilename('fullpath'))); addpath(genpath(fullfile(root,'atelier')));
 scratch=tempname; mkdir(scratch); remove=onCleanup(@() rmdir(scratch,'s'));
 ui=CourseDashboard(fullfile(root,'data','raw'),scratch); closeUI=onCleanup(@() delete(ui.Figure));
+ui.ShowWorkspace();
 v=ui.Vasicek; n=ui.NFactor;
 assert(strcmp(ui.PCA.Source.Value,'FRED daily') && strcmp(ui.PCA.ModelHost.UserData.Frequency,'Daily'));
 assert(strcmp(v.DataSource.Value,'FRED daily') && v.ModelHost.UserData.PricingComplete,v.Status.Text);

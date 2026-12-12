@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>IR &amp; CR Models · Atelier</title>
+  <style>{{STYLES}}</style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to results</a>
+  <aside class="sidebar" aria-label="Presentation navigation">
+    <div class="wordmark"><span class="wordmark-symbol" aria-hidden="true">∿</span><span>Rate &amp; Credit<br><strong>Models atelier</strong></span></div>
+    <div class="nav-heading">Follow the argument</div>
+    <nav id="navigation" aria-label="Topics"></nav>
+    <div class="sidebar-bottom">
+      <p>From yield movements<br>to the price of risk.</p>
+      <button id="theme-button" class="text-button" type="button">Light view</button>
+      <button id="workspace-button" class="text-button matlab-only" type="button" hidden>Full workspace ↗</button>
+      <span class="mode-note" id="connection-label">Offline presentation</span>
+    </div>
+  </aside>
+  <div class="page">
+    <header class="topbar">
+      <div><span class="eyebrow">USI · Interest Rate &amp; Credit Risk Models</span><p class="sample-line" id="sample-line"></p></div>
+      <div class="top-actions"><button id="settings-button" class="quiet-button" type="button" aria-expanded="false" aria-controls="settings-panel">Sample &amp; method</button><button id="save-button" class="quiet-button" type="button">Save results</button></div>
+    </header>
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <section id="settings-panel" class="settings-panel" aria-label="Shared sample and estimation settings" hidden>
+      <div class="settings-intro"><h2>One sample for every model</h2><p id="settings-help">This report uses saved MATLAB results. Open the dashboard to recalculate a different sample.</p></div>
+      <form id="settings-form">
+        <label>Yield data<select name="source"><option value="FRED daily">FRED · class comparison</option><option value="GSW">GSW · zero-coupon yields</option></select></label>
+        <label>From<input name="from" type="date" required></label>
+        <label>To<input name="to" type="date" required></label>
+        <label>Rate estimator<select name="estimator"><option>Plain OLS</option><option>Anchored OLS</option></select></label>
+        <label>VAR risk prices<select name="riskSelection"><option>Level shock only</option><option>All shocks</option></select></label>
+        <label class="checkbox-label"><input name="rolling" type="checkbox">Rolling risk prices</label>
+        <label>Window, weeks<input name="windowWeeks" type="number" min="10" max="1500" step="1"></label>
+        <button id="apply-settings" class="primary-button matlab-only" type="submit" hidden>Estimate &amp; price</button>
+      </form>
+      <p class="fine-print">Weekly, ending Friday · one-month short rate · Δ = 1/52 year. Risk prices are fitted to yield errors. Rolling windows refit risk prices; the PCA basis and dynamics stay fixed.</p>
+    </section>
+    <main id="main" tabindex="-1"></main>
+    <footer class="page-footer"><span id="source-label"></span><div><label class="file-label offline-only">Open saved results<input id="load-results" type="file" accept=".json,application/json"></label><button id="open-saved-button" class="text-button matlab-only" type="button" hidden>Open saved run</button><button id="refresh-button" class="text-button matlab-only" type="button" hidden>Refresh FRED</button><button id="html-button" class="text-button matlab-only" type="button" hidden>Open in browser ↗</button></div></footer>
+  </div>
+  <noscript>This presentation needs JavaScript to display the saved charts. The numerical CSV files remain available in the saved MATLAB run.</noscript>
+  <script id="course-data" type="application/json">{{DATA}}</script>
+  <script>{{SCRIPT}}</script>
+  <!-- {{FONT_LICENSES}} -->
+</body>
+</html>

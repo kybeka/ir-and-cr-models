@@ -2,6 +2,7 @@ function folder = saveCourseComparison(comparison,outputDir)
 % Keep the exact settings, source days, model coefficients and pricing results.
 if ~isfolder(outputDir), mkdir(outputDir); end
 [~,name]=fileparts(tempname(outputDir));
+name=name(max(1,end-7):end);
 destination=fullfile(outputDir,char(datetime('now','Format','yyyyMMdd-HHmmss'))+"-"+string(name));
 folder=tempname(outputDir);
 mkdir(folder);

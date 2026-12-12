@@ -7,11 +7,15 @@ addpath('atelier');
 CourseDashboard;
 ```
 
-You can also open `atelier/CourseDashboard.m` and press **Run**. It opens one window with four topics:
+You can also open `atelier/CourseDashboard.m` and press **Run**. The window starts in **Presentation** mode: a guided view of one matched sample, with the main charts first and detailed calculations below expandable sections. The same view is available offline in `presentation/index.html`.
+
+**Sample & method** changes the shared comparison's dates, data, estimator, risk-price choices and rolling window. **Save run** keeps the numerical results, input fingerprints, MATLAB model and standalone HTML together. **Open saved run** restores those results and their matching report. The offline browser version can inspect saved results; recalculating a new sample uses MATLAB.
+
+Use the top-right selector or **Full workspace** in the presentation sidebar for the original detailed topics:
 
 | Tab | What is ready |
 | --- | --- |
-| PCA | Monthly yield data, component loadings, explained variation, factor histories, and reconstruction errors. |
+| PCA | Daily or monthly yield data, component loadings, explained variation, factor histories, and reconstruction errors. |
 | Vasicek | Estimation, Pricing, and Term premium, with Calculations and Saved runs after those three stages. |
 | Stochastic Volatility | Empty TODO section. |
 | N-Factor | PCA-based VAR estimation, selectable constant risk prices, yield fits, exact term premiums, volatility by maturity, and saved runs. |
@@ -36,7 +40,7 @@ PCA, Vasicek and N-Factor keep separate settings and results. The comparison PCA
 
 ## What remains
 
-The earlier interactive yield-curve animation remains a standalone script. Stochastic Volatility remains a TODO section. N-Factor currently uses constant risk prices; the state-dependent capital Lambda matrix from equation (10) is a later extension. The topics do not share a calibration or a forced common sample.
+The earlier interactive yield-curve animation remains a standalone script. Stochastic Volatility remains a TODO section in the full workspace. N-Factor currently uses constant risk prices; the state-dependent capital Lambda matrix from equation (10) is a later extension. Full-workspace topics keep independent settings; the presentation comparison explicitly uses a common sample.
 
 ## N-Factor: estimate PCA and VAR
 

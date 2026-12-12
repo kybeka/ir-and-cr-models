@@ -1,5 +1,24 @@
 # Checking the MATLAB scripts
 
+## Presentation and matched comparison
+
+```matlab
+addpath('tests');
+checkCourseComparison;
+checkPresentationExamples;
+checkCoursePresentationDashboard;
+checkCourseFREDRefresh;
+```
+
+These checks cover matching samples, independent bond recursions, the premium
+split, continuous-time theory limits, an independent integral, the event study's
+shared PCA basis, offline export, the MATLAB/HTML action bridge, saved-run
+reopening and preserving valid results after a failed run. The FRED check uses
+simulated responses and does not use a real key or make a network request.
+
+The existing course and shared-code regression checks remain applicable in
+**Full workspace** mode.
+
 ## Shared-code calculation comparison
 
 `checkReferenceCalculations` checks the supplied snapshot's scalar estimates, weekly PCA/VAR, covariance convention, lambda calibration, 10-week windows, maturity selection and stability caps against numerical targets from the shared code. It also checks that future pricing observations do not change an earlier rolling calibration with the physical estimates held fixed.

@@ -1,6 +1,7 @@
 function useOriginalModelSetup(ui)
 % Old regression checks deliberately keep their original GSW inputs.
 if isfield(ui,'Vasicek')
+    if isfield(ui,'ShowWorkspace'), ui.ShowWorkspace(); end
     useOriginalModelSetup(ui.PCA); useOriginalModelSetup(ui.NFactor); useOriginalModelSetup(ui.Vasicek);
 elseif isfield(ui,'DataSource')
     ui.DataSource.Value='GSW'; feval(ui.DataSource.ValueChangedFcn,ui.DataSource,[]);
