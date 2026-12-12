@@ -32,6 +32,7 @@ for source={'GSW','FRED'}
 end
 sentinel=uifigure('Visible','off'); closeSentinel=onCleanup(@() delete(sentinel));
 ui=CourseDashboard(dataDir,fullfile(scratch,'runs')); closeCourse=onCleanup(@() delete(ui.Figure));
+useOriginalModelSetup(ui);
 assert(isvalid(sentinel),'The course launcher closed another window.');
 assert(isequal({ui.Tabs.Children.Title},{'PCA','Vasicek','Stochastic Volatility','N-Factor'}));
 assert(isequal({ui.Vasicek.Tabs.Children.Title},{'Estimation','Pricing','Term premium','Calculations','Saved runs'}));
@@ -63,6 +64,7 @@ folder=getappdata(ui.VasicekTab,'LastSavedRun'); assert(isfile(fullfile(folder,'
 clear closeCourse;
 standalone=WeeklyVasicekDashboard(dataDir,fullfile(scratch,'standalone'));
 closeStandalone=onCleanup(@() delete(standalone.Figure));
+useOriginalModelSetup(standalone);
 assert(standalone.ModelHost==standalone.Figure && standalone.Figure.UserData.PricingComplete);
 assert(standalone.Tabs.SelectedTab==standalone.CalculationTab);
 assert(abs(standalone.Figure.UserData.rbar-beforeVasicek.rbar)<1e-12);

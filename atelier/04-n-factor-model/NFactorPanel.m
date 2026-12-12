@@ -12,14 +12,15 @@ tabs=uitabgroup(root);
 estimation=uitab(tabs,'Title','Estimation'); pricing=uitab(tabs,'Title','Pricing');
 premium=uitab(tabs,'Title','Term premium'); volatility=uitab(tabs,'Title','Volatility');
 body=uigridlayout(estimation,[1 2]); body.ColumnWidth={360,'1x'}; body.ColumnSpacing=16;
-left=uigridlayout(body,[13 1]); left.Padding=[8 8 8 8]; left.RowSpacing=8;
-left.RowHeight={30,68,54,54,54,32,32,40,54,34,34,24,'1x'};
+left=uigridlayout(body,[14 1]); left.Padding=[8 8 8 8]; left.RowSpacing=8;
+left.RowHeight={30,68,54,54,54,30,32,32,40,54,34,34,24,'1x'};
 uilabel(left,'Text','1. Estimate the factor dynamics','FontSize',18,'Tag','vasicek-heading');
 formula=uigridlayout(left,[2 1]); formula.Padding=[0 0 0 0]; formula.RowHeight={30,30};
 uilabel(formula,'Text','$X_{t+1}=A+B X_t+u_{t+1}$','Interpreter','latex','FontSize',19,'Tag','vasicek-formula');
 uilabel(formula,'Text','$u_{t+1}\sim\mathcal{N}(0,\Omega)$','Interpreter','latex','FontSize',19,'Tag','vasicek-formula');
 choices=twoFields(left,'Yield data','Observation frequency');
-source=uidropdown(choices,'Items',{'GSW yields','FRED yields (monthly)'},'ItemsData',{'GSW','FRED'});
+source=uidropdown(choices,'Items',{'FRED daily · comparison','GSW zero-coupon','FRED monthly'}, ...
+    'ItemsData',{'FRED daily','GSW','FRED'});
 frequency=uidropdown(choices,'Items',{'Weekly Friday','Monthly'});
 range=twoFields(left,'From period','To period');
 from=uidatepicker(range,'Value',datetime(2001,8,3),'DisplayFormat','dd-MMM-yyyy');
@@ -27,10 +28,12 @@ to=uidatepicker(range,'Value',datetime(2026,11,6),'DisplayFormat','dd-MMM-yyyy')
 dimensions=twoFields(left,'Principal components','GSW maximum years');
 components=uispinner(dimensions,'Value',1,'Limits',[1 3],'Step',1,'RoundFractionalValues','on');
 maximum=uispinner(dimensions,'Value',10,'Limits',[3 30],'Step',1,'RoundFractionalValues','on');
+estimator=uidropdown(left,'Items',{'Plain OLS','Anchored OLS'},'Tooltip', ...
+    'Anchored OLS fixes the long-run state means to the sample means before estimating B.');
 includeShort=uicheckbox(left,'Text','Include 1-month short rate (DGS1MO)','Value',true);
 copyButton=uibutton(left,'Text','Use PCA tab settings','ButtonPushedFcn',@copyPCA);
 if isempty(pcaUI), copyButton.Enable='off'; end
-capCheck=uicheckbox(left,'Text','Cap |eigenvalue| > 1 at 0.95','Value',true,'ValueChangedFcn',@capChanged);
+capCheck=uicheckbox(left,'Text','Cap |eigenvalue| above 0.999','Value',true,'ValueChangedFcn',@capChanged);
 capCheck.Tooltip='After OLS, preserve each affected root''s sign or complex angle. Refit the intercept and residual covariance for the adjusted B.';
 viewGroup=uigridlayout(left,[2 1]); viewGroup.Padding=[0 0 0 0]; viewGroup.RowHeight={18,28};
 uilabel(viewGroup,'Text','Results to display');
@@ -48,8 +51,8 @@ coefficients=uigridlayout(coefficientTab,[3 2]); coefficients.RowHeight={86,180,
 coefficientDetail=uilabel(coefficients,'WordWrap','on'); coefficientDetail.Layout.Column=[1 2];
 summaryPanel=uipanel(coefficients,'Title','Intercept, stationary mean and shocks'); summaryPanel.Layout.Column=[1 2];
 summaryLayout=uigridlayout(summaryPanel,[1 1]);
-summaryTable=uitable(summaryLayout,'ColumnName',{'A (bp/step)','Long-run (% / pp)','Shock (bp/step)','Fit RMSE (bp)'}, ...
-    'ColumnWidth',{130,130,145,130},'ColumnEditable',false);
+summaryTable=uitable(summaryLayout,'ColumnName',{'A (bp/step)','Long-run (% / pp)','Mean SE (pp)','Shock (bp/step)','Fit RMSE (bp)'}, ...
+    'ColumnWidth',{125,130,110,135,125},'ColumnEditable',false);
 bPanel=uipanel(coefficients,'Title','Transition B | dimensionless');
 bTable=uitable(uigridlayout(bPanel,[1 1]),'ColumnEditable',false);
 omegaPanel=uipanel(coefficients,'Title','Shock covariance Omega | bp squared / step');
@@ -97,11 +100,11 @@ uilabel(right,'WordWrap','on','Text', ...
     ['Each point measures the next model-step shock in the annual yield for a fixed maturity. ', ...
     'The number of factors alone does not determine whether volatility changes over time; the constant-covariance assumption does.']);
 model=[]; originalTransition=[]; dirty=true;
-controls={source,frequency,from,to,components,maximum,includeShort};
+controls={source,frequency,from,to,components,maximum,includeShort,estimator};
 for k=1:numel(controls), controls{k}.ValueChangedFcn=@markDirty; end
 ui=struct('ModelHost',parent,'Tabs',tabs,'EstimationTab',estimation,'PricingTab',pricing,'PremiumTab',premium, ...
     'VolatilityTab',volatility,'Status',status,'Source',source,'Frequency',frequency,'From',from,'To',to, ...
-    'Components',components,'MaxMaturity',maximum,'IncludeShortRate',includeShort,'FitView',fitView, ...
+    'Components',components,'MaxMaturity',maximum,'IncludeShortRate',includeShort,'FitView',fitView,'Estimator',estimator, ...
     'Run',@runEstimation,'Save',@saveResults,'CopyPCA',@copyPCA,'SampleDetail',sampleDetail, ...
     'Views',views,'CoefficientTab',coefficientTab,'EigenvalueTab',eigenTab,'FitTab',fitTab,'PCATab',pcaTab, ...
     'SummaryTable',summaryTable,'BTable',bTable,'OmegaTable',omegaTable,'StateChoice',stateChoice, ...
@@ -117,6 +120,13 @@ clearTransition;
     function markDirty(~,~)
         clearTransition;
         if strcmp(source.Value,'FRED'), maximum.Enable='off'; else, maximum.Enable='on'; end
+        if strcmp(source.Value,'FRED daily')
+            capCheck.Text='Cap |eigenvalue| above 0.999';
+            capCheck.Tooltip='Reference rule: reduce every root above 0.999 in magnitude to 0.999. Keep original estimates for comparison.';
+        else
+            capCheck.Text='Cap |eigenvalue| > 1 at 0.95';
+            capCheck.Tooltip='Original rule: only unstable roots above one are moved to magnitude 0.95.';
+        end
         status.Text='N-Factor | Settings changed. Press Estimate PCA + VAR.';
     end
 
@@ -132,9 +142,13 @@ clearTransition;
         runButton.Enable='off'; saveButton.Enable='off'; status.Text='N-Factor | Aligning data, calculating PCA and fitting the VAR...'; drawnow;
         try
             settings=struct('Source',source.Value,'Frequency',frequency.Value,'StartDate',from.Value,'EndDate',to.Value, ...
-                'Components',components.Value,'MaxMaturity',maximum.Value,'IncludeShortRate',includeShort.Value,'CapEnabled',capCheck.Value);
+                'Components',components.Value,'MaxMaturity',maximum.Value,'IncludeShortRate',includeShort.Value, ...
+                'CapEnabled',capCheck.Value,'RateEstimator',estimator.Value);
+            settings.ReferenceCalculation=strcmp(source.Value,'FRED daily');
+            settings.RootCap=.95; settings.RootThreshold=1;
+            if settings.ReferenceCalculation, settings.RootCap=.999; settings.RootThreshold=.999; end
             data=prepareNFactorData(dataDir,settings);
-            fit=estimateVAR1(data.Dates,data.States,data.Delta,capCheck.Value);
+            fit=estimateVAR1(data.Dates,data.States,data.Delta,capCheck.Value,settings);
             model=struct('Settings',settings,'Data',data,'PCA',data.PCA,'VAR',fit,'Pricing',[]);
             pricingUI.SetEstimation(model); model.PricingSelection=pricingUI.Selection();
             dirty=false; parent.UserData=model; originalTransition=fit.Original.B; estimation.UserData=fit.Transition;
@@ -149,7 +163,7 @@ clearTransition;
 
     function capChanged(~,~)
         if ~isempty(model) && ~dirty
-            fit=estimateVAR1(model.Data.Dates,model.Data.States,model.Data.Delta,capCheck.Value);
+            fit=estimateVAR1(model.Data.Dates,model.Data.States,model.Data.Delta,capCheck.Value,model.Settings);
             model.VAR=fit; model.Settings.CapEnabled=capCheck.Value; model.Data.Settings.CapEnabled=capCheck.Value;
             model.Pricing=[]; pricingUI.SetEstimation(model); model.PricingSelection=pricingUI.Selection();
             parent.UserData=model;
@@ -163,7 +177,9 @@ clearTransition;
 
     function result=prepareTransition(B)
         % Keep the standalone matrix hook; a data fit also needs A and Omega.
-        candidate=capVAR1Eigenvalues(B,.95,capCheck.Value);
+        cap=.95; threshold=1;
+        if strcmp(source.Value,'FRED daily'), cap=.999; threshold=.999; end
+        candidate=capVAR1Eigenvalues(B,cap,capCheck.Value,threshold);
         clearTransition; originalTransition=candidate.OriginalB; estimation.UserData=candidate;
         showTransition(candidate); bTable.Data=candidate.B;
         status.Text='N-Factor | Transition matrix supplied. No intercept or covariance has been fitted from data.';
@@ -183,11 +199,13 @@ clearTransition;
         if f.Diagnostics.IsStable && ~f.Diagnostics.NearUnitBoundary && rcond(eye(K)-f.B)>sqrt(eps)
             meanState=(eye(K)-f.B)\f.A;
         end
-        summaryTable.RowName=names; summaryTable.Data=[1e4*f.A,100*meanState,1e4*f.Sigma,1e4*f.RMSE];
+        meanSE=m.StandardErrorsMean;
+        if strcmp(fitView.Value,'Original OLS') && m.Transition.WasAdjusted, meanSE(:)=NaN; end
+        summaryTable.RowName=names; summaryTable.Data=[1e4*f.A,100*meanState,100*meanSE,1e4*f.Sigma,1e4*f.RMSE];
         matrixData(bTable,f.B,names); matrixData(omegaTable,1e8*f.Omega,names);
-        coefficientDetail.Text=sprintf(['%s | A: %dx1, B and Omega: %dx%d. Omega = residual cross-products / %d pairs (ML).\n', ...
+        coefficientDetail.Text=sprintf(['%s | %s | A: %dx1, B and Omega: %dx%d. Omega = residual cross-products / %d.\n', ...
             'Shock sizes are sqrt(diag(Omega)); errors are within the fitted sample. %s'], ...
-            fitView.Value,K,K,K,m.N,m.AdjustmentNote);
+            fitView.Value,m.Estimator,K,K,K,m.CovarianceDenominator,m.AdjustmentNote);
         sampleDetail.Text=sprintf(['%d PCs + %d short rate = %d states\n%s\n%d observations | %d lag pairs | %d gaps skipped\n', ...
             '%s to %s\nStep: %.8g year | design condition: %.3g\n\n', ...
             'Internal units: annual-rate decimals. PC plots use percentage points. Matrix tables state their display units. ', ...
@@ -280,6 +298,10 @@ clearTransition;
         premiumDetail.Text=['Exact rate component: same model with all lambdas set to zero. ', ...
             'Premium = model yield minus that rate component. The observed-minus-model gap is separate. ', ...
             'With constant lambdas, this exact premium is constant over time at each maturity.'];
+        if result.RollingLambda
+            premiumDetail.Text=sprintf(['Rolling %d-step calibration: each window has a locally constant lambda vector. ', ...
+                'The premium changes as that fitted vector changes. This is a historical decomposition, not a forecast of future lambdas.'],result.WindowWeeks);
+        end
         cla(premiumAxes); plot(premiumAxes,result.Maturities,100*mean(result.ModelYields,1),'o-','Color',theme.Model,'LineWidth',1.7);
         hold(premiumAxes,'on'); plot(premiumAxes,result.Maturities,100*mean(result.ExactRateYields,1),'s--','Color',theme.Reference,'LineWidth',1.7);
         hold(premiumAxes,'off'); grid(premiumAxes,'on'); title(premiumAxes,'Average yield and exact rate component');

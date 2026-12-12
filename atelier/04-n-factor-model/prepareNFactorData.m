@@ -4,14 +4,27 @@ assert(isscalar(settings.StartDate) && isscalar(settings.EndDate) && ...
     ~isnat(settings.StartDate) && ~isnat(settings.EndDate) && settings.StartDate<=settings.EndDate, ...
     'From must not be after To, and both dates must be valid.');
 assert(ismember(settings.Frequency,{'Weekly Friday','Monthly'}),'Choose Weekly Friday or Monthly observations.');
-assert(ismember(settings.Source,{'GSW','FRED'}),'Choose GSW or FRED yields.');
+assert(ismember(settings.Source,{'GSW','FRED','FRED daily'}),'Choose GSW, FRED monthly or the daily FRED comparison.');
+addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'common'));
 validateattributes(settings.MaxMaturity,{'numeric'},{'scalar','integer','>=',3,'<=',30});
 validateattributes(settings.Components,{'numeric'},{'scalar','integer','>=',1,'<=',3});
 validateattributes(settings.IncludeShortRate,{'logical'},{'scalar'});
 weekly=strcmp(settings.Frequency,'Weekly Friday');
-assert(~weekly || strcmp(settings.Source,'GSW'), ...
+assert(~weekly || ~strcmp(settings.Source,'FRED'), ...
     'The supplied FRED yield files are monthly. Choose GSW for weekly PCA; monthly scores cannot be interpolated into weekly factors.');
-if strcmp(settings.Source,'GSW')
+if strcmp(settings.Source,'FRED daily')
+    reference=readReferenceTreasury(dataDir,settings);
+    complete=all(isfinite(reference.Yields),2);
+    periods=reference.Dates(complete); levels=100*reference.Yields(complete,:);
+    shortRate=reference.ShortRate(complete); mats=reference.Maturities;
+    labels=cellstr(compose('%gY',mats));
+    sourceDates=reference.SourceDates(complete);
+    audit=sourceAudit(periods,sourceDates,sourceDates,sourceDates,ones(size(periods)));
+    sourceDates=audit;
+    if ~settings.IncludeShortRate, shortRate=[]; end
+    sampling="Reference FRED: last one-month observation of each completed week; matching curve on that source day";
+    if ~weekly, sampling="Reference FRED: last one-month observation of each month; matching curve on that source day"; end
+elseif strcmp(settings.Source,'GSW')
     [periods,levels,shortRate,sourceDates,mats,labels]=gswObservations(dataDir,settings,weekly);
     if weekly
         sampling="Friday end of period: last common complete business-day row within each week";
@@ -31,7 +44,8 @@ selected=periods>=from & periods<=to;
 periods=periods(selected); levels=levels(selected,:); sourceDates=sourceDates(selected,:);
 if settings.IncludeShortRate, shortRate=shortRate(selected); end
 assert(numel(periods)>=4,'Choose at least four complete observations for PCA.');
-pca=calculateYieldCurvePCA(levels,settings.Components);
+signConvention='Original'; if strcmp(settings.Source,'FRED daily'), signConvention='Reference'; end
+pca=calculateYieldCurvePCA(levels,settings.Components,signConvention);
 pca.Dates=periods; pca.Levels=levels; pca.Input=levels; pca.Maturities=mats; pca.Labels=labels;
 states=pca.Scores(:,1:settings.Components)/100;
 stateNames=cellstr(compose('PC%d',1:settings.Components)); stateLabels=stateNames;
@@ -48,6 +62,10 @@ audit=table(settings.StartDate,settings.EndDate,periods(1),periods(end),availabl
 data=struct('Settings',settings,'Dates',periods,'States',states,'Labels',{stateLabels}, ...
     'StateNames',{stateNames},'Delta',Delta,'PCA',pca,'SourceDates',sourceDates,'Sampling',sampling, ...
     'ShortRate',shortRate,'SampleAudit',audit);
+data.YieldConvention="GSW continuously compounded zero-coupon yields";
+if strcmp(settings.Source,'FRED daily'), data.YieldConvention=reference.Convention; end
+if strcmp(settings.Source,'FRED'), data.YieldConvention="Quoted monthly FRED yields; estimation only"; end
+data.SampleAudit.YieldConvention=data.YieldConvention;
 end
 
 function [periods,levels,shortRate,audit,mats,labels]=gswObservations(dataDir,settings,weekly)

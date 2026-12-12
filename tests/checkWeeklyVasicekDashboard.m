@@ -61,7 +61,7 @@ gapped=estimateWeeklyVasicek(scratch,settings);
 assert(gapped.SkippedPairs==1 && all(days(gapped.PairDates-gapped.PairStart)==7));
 
 ui=WeeklyVasicekDashboard(dataDir,output);
-figCleanup=onCleanup(@() delete(ui.Figure)); y=ui.Figure.UserData;
+figCleanup=onCleanup(@() delete(ui.Figure)); useOriginalModelSetup(ui); y=ui.Figure.UserData;
 assert(y.PricingComplete && strcmp(y.Settings.Objective,'Yield errors'));
 assert(y.YieldRMSE<=m.YieldRMSE+1e-8);
 assert(y.Settings.RollingLambda && y.Settings.WindowWeeks==10);

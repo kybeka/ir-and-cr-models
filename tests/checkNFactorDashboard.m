@@ -9,6 +9,7 @@ fig=uifigure('Name','N-Factor estimation check','Position',[40 40 1500 980]); cl
 group=uitabgroup(uigridlayout(fig,[1 1])); pcaTab=uitab(group,'Title','PCA'); nTab=uitab(group,'Title','N-Factor');
 pca=YieldCurvePCAPanel(pcaTab,fullfile(root,'data','raw'),fullfile(scratch,'pca'));
 ui=NFactorPanel(nTab,fullfile(root,'data','raw'),fullfile(scratch,'var'),pca);
+useOriginalModelSetup(pca); useOriginalModelSetup(ui);
 weeklyVasicekTheme(fig); assert(isempty(ui.ModelHost.UserData));
 beforePCA=pca.ModelHost.UserData;
 ui.Run([],[]); model=ui.ModelHost.UserData; assert(~isempty(model),ui.Status.Text);
@@ -19,7 +20,7 @@ assert(all(model.Data.SourceDates.YieldSourceDate==model.Data.SourceDates.ShortR
 assert(isequaln(beforePCA,pca.ModelHost.UserData),'N-Factor fitting changed the PCA tab.');
 assert(max(abs(ui.BTable.Data-model.VAR.B),[],'all')<1e-12);
 assert(max(abs(ui.OmegaTable.Data-1e8*model.VAR.Omega),[],'all')<1e-10);
-assert(max(abs(ui.SummaryTable.Data(:,3)-1e4*model.VAR.Sigma))<1e-10);
+assert(max(abs(ui.SummaryTable.Data(:,4)-1e4*model.VAR.Sigma))<1e-10);
 assert(~isempty(ui.FitAxes.Children) && ~isempty(ui.ScoreAxes.Children));
 assert(isempty(ui.VolatilityTab.UserData),'VAR estimation must not invent pricing loadings.');
 ui.FitView.Value='Original OLS'; feval(ui.FitView.ValueChangedFcn,ui.FitView,[]);

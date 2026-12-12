@@ -8,6 +8,9 @@ for k=1:numel(files)
     options=setvartype(options,[{'RunID','Label','SavedAt','Sampling','Objective','Maturities_years'},dates],'string');
     if ismember('LambdaMode',options.VariableNames), options=setvartype(options,'LambdaMode','string'); end
     if ismember('PricingEstimator',options.VariableNames), options=setvartype(options,'PricingEstimator','string'); end
+    for name={'Source','RateEstimator'}
+        if ismember(name{1},options.VariableNames), options=setvartype(options,name{1},'string'); end
+    end
     item=readtable(file,options);
     % Step 1-only runs have no pricing dates. Do not ask the CSV reader to
     % guess a date format from columns that contain only missing values.
@@ -33,6 +36,12 @@ for k=1:numel(files)
         item.PricingEstimator=repmat("Not recorded",height(item),1);
     end
     for name={'RateTrainingWeeks','ForecastRMSEWindowWeeks','ForecastWeeks','ForecastRMSE_bp','LastRateForecastRMSE_bp','UnstableRateWindows'}
+        if ~ismember(name{1},item.Properties.VariableNames), item.(name{1})=nan(height(item),1); end
+    end
+    for name={'Source','RateEstimator'}
+        if ~ismember(name{1},item.Properties.VariableNames), item.(name{1})=repmat("Not recorded",height(item),1); end
+    end
+    for name={'RawPersistence','PersistenceCapped','RbarSE_pp','ThetaSE_weekly','SigmaSE_bp'}
         if ~ismember(name{1},item.Properties.VariableNames), item.(name{1})=nan(height(item),1); end
     end
     runs=[runs;item]; %#ok<AGROW>

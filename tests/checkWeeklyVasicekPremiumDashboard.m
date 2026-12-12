@@ -25,6 +25,7 @@ output=fullfile(root,'results','generated','vasicek-dashboard','premium-checks')
 if ~isfolder(output), mkdir(output); end
 ui=WeeklyVasicekDashboard(fullfile(root,'data','raw'),output);
 figCleanup=onCleanup(@() delete(ui.Figure));
+useOriginalModelSetup(ui);
 assert(isequal({ui.Tabs.Children.Title},{'Calculations','Estimation','Pricing','Term premium','Saved runs'}));
 assert(ui.Tabs.SelectedTab==ui.CalculationTab);
 % Exercise the constant-lambda case explicitly; the window opens in rolling mode.

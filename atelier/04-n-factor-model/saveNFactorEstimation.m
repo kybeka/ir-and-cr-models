@@ -37,8 +37,12 @@ if isfield(model,'PricingSelection')
     writetable(model.PricingSelection,fullfile(folder,'risk_price_selection.csv'));
 end
 if isfield(model,'Pricing') && ~isempty(model.Pricing)
-    pricing=model.Pricing; risk=pricing.Selection; risk.Value=pricing.Lambda;
+    pricing=model.Pricing; risk=pricing.Selection; risk.Value=pricing.MeanLambda;
+    risk.LatestValue=pricing.LatestLambda; risk.FullSampleReference=pricing.FullSampleLambda;
     writetable(risk,fullfile(folder,'risk_prices.csv'));
+    lambdaHistory=[table(pricing.Dates,'VariableNames',{'Period'}),array2table(pricing.AppliedLambda, ...
+        'VariableNames',cellstr(compose('Lambda%d',1:numel(pricing.Lambda))))];
+    writetable(lambdaHistory,fullfile(folder,'risk_prices_over_time.csv'));
     writetable(pricing.FitTable,fullfile(folder,'pricing_fit.csv'));
     writetable(array2table(pricing.Sigma,'VariableNames',names,'RowNames',names), ...
         fullfile(folder,'pricing_shock_loadings.csv'),'WriteRowNames',true);
@@ -52,6 +56,7 @@ if isfield(model,'Pricing') && ~isempty(model.Pricing)
     pricingSummary=table(pricing.YieldRMSE,sum(pricing.FreeMask),pricing.DesignCondition, ...
         pricing.Specification,pricing.ShockConvention,'VariableNames', ...
         {'YieldRMSE_bp','FreeLambdas','DesignCondition','Specification','ShockConvention'});
+    pricingSummary.RollingLambda=pricing.RollingLambda; pricingSummary.WindowSteps=pricing.WindowWeeks;
     writetable(pricingSummary,fullfile(folder,'pricing_summary.csv'));
 end
 save(fullfile(folder,'model.mat'),'model');

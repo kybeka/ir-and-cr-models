@@ -18,11 +18,11 @@ You can also open `atelier/CourseDashboard.m` and press **Run**. It opens one wi
 
 ## PCA
 
-Choose GSW or FRED data, the month range, and yield levels or monthly changes. With GSW, choose the maximum maturity; with FRED, the inputs remain 3M, 2Y, 5Y, and 10Y. **Components to keep** controls the reconstruction and its RMSE. The loading chart always shows the first three components. Use the history selector to follow one of them over time.
+The default PCA setup uses daily FRED yield changes. Choose Daily or Monthly observations, yield levels or changes, and a maximum maturity. GSW and the older FRED monthly inputs remain available. **Components to keep** controls reconstruction and its RMSE. The loading chart shows the first three components; use the history selector to follow one over time.
 
-Press **Run PCA** after changing settings. **Save PCA results** writes a new folder under `results/generated/pca-dashboard/runs/`, including the input settings, monthly table, loadings, explained variation, reconstruction errors, model, and chart. Hover over the saved message to see the full folder path.
+Press **Run PCA** after changing settings. **Save PCA results** writes a new folder under `results/generated/pca-dashboard/runs/`, including the input settings, daily or monthly table, loadings, explained variation, reconstruction errors, model, and chart. Hover over the saved message to see the full folder path.
 
-The panel uses the same monthly covariance calculation and sign convention as `YieldCurvePCA.m`. The original script remains available. The first three components are labelled level, slope, and curvature as in the lecture; their actual shapes depend on the chosen data and sample.
+The original GSW and monthly FRED options keep the calculation in `YieldCurvePCA.m`. The daily comparison follows the shared code's covariance PCA and sign convention. Its PCA tab uses quoted yield changes; N-Factor separately builds PCs from weekly, continuously compounded yield levels. See [the calculation comparison](CALCULATION_COMPARISON.md).
 
 ## Vasicek
 
@@ -32,7 +32,7 @@ Estimation contains **Sample fit** and **Rolling forecasts**. Rolling forecasts 
 
 Existing saved Vasicek runs are read from the same `results/generated/vasicek-dashboard/runs/` folder. New saves use that folder too. The ten-week minimum rolling-lambda window, yield RMSE, and premium views are unchanged.
 
-PCA, Vasicek and N-Factor keep separate settings and results. The PCA topic uses monthly observations; the weekly Vasicek exercise uses the 1-month rate sampled at Friday end of period. Changing one topic does not refit or replace another. N-Factor can copy the PCA topic's settings, then recalculate its own factors on matched dates. The launcher does not run the old scripts that clear the workspace or close other figures.
+PCA, Vasicek and N-Factor keep separate settings and results. The comparison PCA can use daily changes, while Vasicek and N-Factor use Friday end-of-period observations. Changing one topic does not refit another. N-Factor can copy PCA settings, then recalculate its own factors on matched dates. The launcher does not run the old scripts that clear the workspace or close other figures.
 
 ## What remains
 
@@ -42,13 +42,13 @@ The earlier interactive yield-curve animation remains a standalone script. Stoch
 
 Open **N-Factor → Estimation** and press **Estimate PCA + VAR**. The default state is `[1-month short rate, PC1]`: two variables, with one principal component. The **Principal components** selector adds PC2 and PC3. Untick **Include 1-month short rate** to fit the principal components alone. A PCs-only VAR is enough for this estimation step; bond pricing later needs a separate formula linking those factors to the short rate.
 
-The controls select the yield source, observation frequency, From/To periods, number of PCs, and GSW maximum maturity. **Use PCA tab settings** copies the source, dates, maximum maturity and component count from the PCA topic. It keeps the N-Factor frequency and short-rate choice. N-Factor always recalculates PCA on yield levels after matching the data; it does not copy monthly scores or the PCA topic's changes mode.
+The controls select the yield source, observation frequency, From/To periods, number of PCs, maximum maturity, and plain or anchored OLS. **Use PCA tab settings** copies the source, dates, maximum maturity and component count from the PCA topic. It keeps the N-Factor frequency and short-rate choice. N-Factor always recalculates PCA on yield levels after matching the data; it does not copy monthly scores or the PCA topic's changes mode.
 
 ### Matching the observations
 
-The default uses **GSW yields**, **Weekly Friday**, the **1-month DGS1MO rate**, and a step of **1/52 year**. Within each Friday-labelled week, it takes the last business day with complete yields and a short rate on that same day. A holiday or missing value can move that source day earlier in the week. If there is no complete common day, the week is omitted. **Sample dates** lists the dates actually used.
+The default uses **FRED daily comparison**, **Weekly Friday**, the **1-month rate**, and a step of **1/52 year**. It takes the last one-month observation of each completed week and the curve from that same source day. The default curve maturities are 3M, 6M, 1Y, 2Y, 3Y, 5Y, 7Y and 10Y. The GSW alternative retains its last common complete business-day sampling. **Sample dates** lists the actual source days.
 
-**Monthly** uses a step of **1/12 year**. With GSW, it takes the last common complete business-day row in each month. With FRED, it uses the supplied monthly-average Treasury series (3M, 2Y, 5Y and 10Y), matched to the average of available daily DGS1MO observations in that month. The supplied FRED yield files cannot provide weekly observations: choose GSW for weekly work, or select Monthly. Monthly scores are never interpolated into weekly factors.
+**Monthly** uses a step of **1/12 year**. GSW takes the last common complete business-day row in each month. The daily FRED comparison uses month-end rows from its daily snapshot. The older **FRED monthly** option uses the supplied monthly-average series (3M, 2Y, 5Y and 10Y), matched to monthly averages of DGS1MO. That older option cannot supply weekly data. Monthly scores are never interpolated into weekly factors.
 
 PCA is centred and fitted on the selected matched yield rows. Its signs follow the existing PCA script. The model stores rates and PC scores in annual-rate decimals; the PCA plots show scores in percentage points. Changing the short-rate choice can change the matched sample and therefore the PCA results. Missing weeks or months are not joined across a gap when fitting the VAR.
 
@@ -60,14 +60,14 @@ The fitted equation uses a column of K states:
 X_next = A + B * X_now + u
 A: K by 1
 B: K by K
-Omega = residual' * residual / N
+Omega = residual' * residual / (N-1)   % FRED comparison
 ```
 
-Rows of B are the states being predicted; columns are the current states used to predict them. OLS fits all equations from the same one-period pairs. Omega keeps both the residual variances on its diagonal and the cross-state covariances off the diagonal. N is the number of usable lag pairs. The saved `OmegaDF` also divides the residual cross-products by `N-K-1`; after an eigenvalue cap, this is a descriptive scaling rather than an unbiasedness claim.
+Rows of B are the states being predicted; columns are the current states used to predict them. OLS fits all equations from the same one-period pairs. Omega keeps residual variances on its diagonal and cross-state covariances off the diagonal. N is the number of usable lag pairs. The FRED comparison divides by `N-1`, matching the shared code; the original GSW setup divides by `N`. `OmegaDF` uses `N-K-1` for plain OLS or `N-K` for anchored OLS. After a cap, these are descriptive scalings rather than unbiasedness claims.
 
 Use **Results to display** to switch between **Original OLS** and **Applied fit**. **Coefficients** shows A, B, Omega, shock sizes, stationary means and sample RMSE with their units. **Eigenvalues** shows the original and applied roots, the unit-circle plot, and the decomposition. **Fit diagnostics** compares each observed next-period state with its fitted value and plots the residual. **PCA factors** shows the loadings and scores used in this particular VAR.
 
-The stationary mean is `(I-B)\A`. It is shown only when the displayed dynamics are stable, away from the numerical unit boundary, and the calculation is well conditioned. It is a model mean, not the same calculation as averaging the sample. The fit chart and RMSE use the same sample that estimated the PCA and VAR. They are not a test of forecasts on unseen data.
+For plain OLS, the stationary mean is `(I-B)\A`; anchored OLS fixes it to the sample mean. It is shown only when the displayed dynamics are stable and the calculation is well conditioned. The fit chart and RMSE use the same sample that estimated PCA and the VAR. They are not a forecast test on unseen data.
 
 ## N-Factor: choose which risks to price
 
@@ -86,11 +86,11 @@ This implements a **constant risk-price vector**, with capital Lambda set to zer
 
 The shock convention matters when fitting only some lambdas. We use a lower-triangular Cholesky factor Sigma with `Omega = Sigma * Sigma'`, in the displayed state order. In `[short rate, PC1]`, the first shock can affect both states; the second is the part of the PC1 shock left after accounting for the short-rate shock. The saved shock-loading matrix records this choice.
 
-Pricing holds the applied VAR estimates fixed. It uses equation (12), with the short rate as the first state, and fits the selected lambdas by ordinary least squares on GSW yield errors across all matched dates and maturities. GSW zero-coupon yields and the included 1-month rate are required for this pricing step. The monthly FRED and PCs-only choices remain available for estimation.
+Pricing holds the applied VAR estimates fixed and uses equation (12), with the short rate as the first state. It fits the selected lambdas to the selected maturities of the active source. The FRED comparison follows the shared code's converted par-yield proxy; GSW uses zero-coupon yields. The older monthly FRED and PCs-only choices remain available for estimation.
 
 For constant lambdas, the risk-adjusted intercept is `A - Sigma * lambda`; the transition B is unchanged. Log bond prices are linear in the selected lambdas, so the fit uses a direct least-squares solve after allowing for the supplied fixed coefficients. If selected terms cannot be distinguished by the available maturities, the fit reports that problem. The design condition number is shown with the results.
 
-The charts show the average yield curve, a loss profile for a selected lambda, and observed versus fitted yields at a chosen maturity. A loss profile changes one lambda while holding the other coefficients at their current fixed or fitted values. RMSE is in basis points and measures the fit within this sample.
+The charts show the average yield curve, a loss profile for a selected lambda, and observed versus fitted yields at a chosen maturity. A loss profile holds the other coefficients fixed. With **Rolling lambda calibration** enabled, the profile becomes a time series with dashed means. Windows start at 10 steps: 10 weeks with weekly data. These windows refit lambda only, with PCA and the VAR held fixed; their errors are historical fits.
 
 Changing a checkbox or fixed coefficient clears the previous pricing fit, term-premium view and volatility curve. Changing the VAR sample, factor count or eigenvalue cap also clears them. A display-only switch between original and applied VAR coefficients does not refit pricing; pricing always uses the applied VAR.
 
@@ -139,7 +139,7 @@ Use the fitted VAR transition matrix B here, not the PCA loading matrix or covar
 
 ### Optional cap after fitting
 
-The Estimation tab starts with **Cap |eigenvalue| > 1 at 0.95** checked. It moves each eigenvalue with magnitude **strictly above 1** to magnitude **0.95**. Negative roots keep their sign; complex roots keep their angle. Roots already below 1 stay unchanged, including 0.98. A root exactly at 1 also stays unchanged and still fails the strict stability check. This rule applies to the VAR transition matrix, not the PCA covariance eigenvalues.
+The cap is checked initially. **FRED comparison** uses the shared code's maximum magnitude of **0.999**. The original **GSW** setup moves roots strictly above one to magnitude **0.95**, leaving stable roots and exact unit roots unchanged. Negative roots keep their sign; complex roots keep their angle. These rules apply to the VAR transition matrix, not the PCA covariance eigenvalues. Uncheck the cap to inspect unrestricted estimates.
 
 ```matlab
 adjustment = capVAR1Eigenvalues(B);

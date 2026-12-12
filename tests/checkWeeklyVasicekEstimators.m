@@ -37,6 +37,7 @@ assert(isequaln(future.Lambda(1:40),rolling.Lambda(1:40)));
 assert(isequaln(future.MaturityWeights(1:40,:),rolling.MaturityWeights(1:40,:)));
 output=tempname; mkdir(output); remove=onCleanup(@() rmdir(output,'s'));
 ui=WeeklyVasicekDashboard(fullfile(root,'data','raw'),output); closeUI=onCleanup(@() delete(ui.Figure));
+useOriginalModelSetup(ui);
 before=ui.Figure.UserData; assert(strcmp(ui.PricingEstimator.Value,'Plain LS'));
 assert(abs(before.lambda+.0671272507640922)<1e-10);
 ui.PricingEstimator.Value='Weighted LS'; feval(ui.PricingEstimator.ValueChangedFcn,ui.PricingEstimator,[]);

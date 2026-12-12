@@ -1,5 +1,7 @@
 # Weekly Vasicek dashboard
 
+The default is now **FRED comparison**, which matches the shared dashboard's data conventions, plain or anchored OLS, sigma calculation and stability cap. See the [calculation comparison](../CALCULATION_COMPARISON.md). Choose **GSW zero-coupon** for the original setup described below.
+
 This view is also embedded in the [course dashboard](../COURSE_DASHBOARD.md), under **Vasicek**. There, Estimation, Pricing, and Term premium come first, followed by Calculations and Saved runs. The standalone launcher below keeps its existing tab order.
 
 The tabs follow this order: **Calculations → Estimation → Pricing → Term premium → Saved runs**. The three project stages sit between the worked examples and the saved experiments.

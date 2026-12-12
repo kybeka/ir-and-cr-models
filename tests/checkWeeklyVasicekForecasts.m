@@ -52,6 +52,7 @@ fprintf('PASS: past-only forecasts, direct regression, units, sigma, unstable fi
 
 out=tempname; mkdir(out); remove=onCleanup(@() rmdir(out,'s'));
 ui=CourseDashboard(fullfile(root,'data','raw'),out); closeUI=onCleanup(@() delete(ui.Figure)); v=ui.Vasicek;
+useOriginalModelSetup(ui);
 before=v.ModelHost.UserData;
 v.Forecast.TrainingWeeks.Value=10; feval(v.Forecast.TrainingWeeks.ValueChangedFcn,v.Forecast.TrainingWeeks,[]);
 after=v.ModelHost.UserData;

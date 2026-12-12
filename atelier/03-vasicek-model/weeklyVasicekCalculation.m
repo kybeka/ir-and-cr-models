@@ -19,11 +19,32 @@ if strcmp(stage,'Estimation')
     blocks(3).Values=sprintf('%.8f / %.8f = %.8f\nLong-run annual rate: %.4f%%\nPlain sample average: %.4f%%', ...
         model.a,model.theta,model.rbar,100*model.rbar,100*model.SampleMean);
     blocks(3).Note='Rbar is the regression-based long-run rate, not the plain sample average. It is already annualized. Small theta makes this ratio sensitive.';
+    anchored=isfield(model.Settings,'RateEstimator') && strcmp(model.Settings.RateEstimator,'Anchored OLS');
+    reference=isfield(model.Settings,'ReferenceCalculation') && model.Settings.ReferenceCalculation;
+    if anchored
+        blocks(2).Formula={'$g_t=\bar r-r_t$';'$\widehat\theta=\frac{\sum_t g_t(r_{t+1}-r_t)}{\sum_t g_t^2}$'};
+        blocks(2).Values=sprintf('Anchored weekly mean: %.8f\nApplied theta: %.8f',model.SampleMean,model.theta);
+        blocks(3).Formula={'$\widehat{\bar r}=\frac{1}{T}\sum_{t=1}^{T}r_t$';'$\widehat a=\widehat\theta\widehat{\bar r}$'};
+        blocks(3).Values=sprintf('Mean of %d weekly rates: %.8f = %.4f%%\na = %.8f x %.8f = %.8f', ...
+            numel(model.Rates),model.SampleMean,100*model.rbar,model.theta,model.rbar,model.a);
+        blocks(3).Note='Anchored OLS holds this sample mean fixed while fitting theta. It is a different estimator from plain OLS.';
+    end
+    if isfield(model,'WasCapped') && model.WasCapped
+        blocks(2).Note=sprintf('Unrestricted persistence %.8f was capped at %.8f. Theta is 1 minus the capped value; uncertainty figures are descriptive after this constraint.',model.RawPersistence,model.b);
+    end
     blocks(4).Title='4. Measure shocks and fitting errors';
     blocks(4).Formula={'$e_{t+1}=r_{t+1}-\widehat{r}_{t+1}$';'$\widehat{\sigma}=\sqrt{\frac{\sum e_{t+1}^{\,2}}{N-2}}$'; ...
         '$\mathrm{RMSE}=\sqrt{\frac{\sum e_{t+1}^{\,2}}{N}}$'};
     blocks(4).Values=sprintf('Sum of squared errors: %.9g | N = %d\nSigma: %.2f bp (divide by N - 2)\nRate RMSE: %.2f bp (divide by N)',sse,N,1e4*model.sigma,model.RateRMSE);
     blocks(4).Note='Sigma adjusts for two estimated coefficients. RMSE measures the fit error without that adjustment. Both use the same weekly errors.';
+    if reference || anchored
+        blocks(4).Formula{2}='$\widehat\sigma=\sqrt{\frac{\sum e_{t+1}^{\,2}}{N-1}}$';
+        blocks(4).Values=sprintf('Sum of squared errors: %.9g | N = %d\nSigma: %.2f bp (divide by N - 1)\nRate RMSE: %.2f bp (divide by N)',sse,N,1e4*model.sigma,model.RateRMSE);
+        blocks(4).Note='This setup uses N-1 for sigma, matching the supplied reference. RMSE uses N. Sigma is a standard deviation, not a variance.';
+        if reference && ~anchored
+            blocks(4).Formula{2}='$\widehat\sigma=\sqrt{\frac{\sum(e_{t+1}-\bar e)^2}{N-1}}$';
+        end
+    end
     example.Context=sprintf('Equation (3) | example pair: %s to %s | rates in the arithmetic are decimals (0.01 = 1%%).', ...
         string(model.PairStart(index),'dd-MMM-yyyy'),string(model.PairDates(index),'dd-MMM-yyyy'));
     example.Numbers=struct('SSE',sse,'N',N,'PredictedRate',model.Fitted(index),'Residual',model.Residual(index));
@@ -45,7 +66,7 @@ elseif strcmp(stage,'Pricing')
     end
     symbol='y'; if strcmp(model.Settings.Objective,'Price errors'), symbol='p'; end
     objective=['$\widehat{\lambda}=\arg\min_{\lambda}\frac{1}{KM}\sum_{t\in W}\sum_{j=1}^{M}(', ...
-        symbol,'_{t,j}^{\mathrm{model}}(\lambda)-',symbol,'_{t,j}^{\mathrm{GSW}})^2$'];
+        symbol,'_{t,j}^{\mathrm{model}}(\lambda)-',symbol,'_{t,j}^{\mathrm{obs}})^2$'];
     if strcmp(model.Settings.PricingEstimator,'Weighted LS')
         objective=strrep(objective,'\sum_{j=1}^{M}(','\sum_{j=1}^{M}w_j(');
     end
@@ -70,10 +91,10 @@ elseif strcmp(stage,'Pricing')
     blocks(3).Formula={'$\log p_t(n)=A_n+B_n r_t$';'$p_t(n)=\exp(A_n+B_n r_t)$'};
     blocks(3).Values=sprintf('%.8g + %.8g x %.8g = %.8g\nexp(%.8g) = %.8f per $1 paid at maturity', ...
         A(end),B(end),r,logPrice,logPrice,price);
-    blocks(3).Note='Equation (6). This is a zero-coupon bond: no payments before maturity. Its model price need not match the GSW-implied price.';
+    blocks(3).Note='Equation (6). This is a zero-coupon bond: no payments before maturity. Its model price need not match the data-implied pricing proxy.';
     blocks(4).Title='4. Convert the price into an annual yield';
     blocks(4).Formula={'$\tau=n\Delta$';'$y_t(\tau)=-\frac{\log p_t(n)}{n\Delta}$'};
-    blocks(4).Values=sprintf('%d x 1/52 = %.4g years\n- (%.8g) / %.4g = %.8f = %.4f%%\nGSW: %.4f%% | model minus GSW: %.2f bp', ...
+    blocks(4).Values=sprintf('%d x 1/52 = %.4g years\n- (%.8g) / %.4g = %.8f = %.4f%%\nObserved: %.4f%% | model minus data: %.2f bp', ...
         n,years,logPrice,years,yield,100*yield,100*model.ObservedYields(index,j),model.YieldErrorsBP(index,j));
     blocks(4).Note='The yield uses continuous compounding and is already an annual rate. Here n counts weeks to maturity, not the data-window length.';
     example.Context=sprintf('Pricing week: %s | maturity: %g years = %d weeks | lambda = %.6f | arithmetic uses annual rate decimals.', ...
@@ -110,11 +131,11 @@ else
         100*fitted,100*rate,1e4*premium,1e4*approx,1e4*convexity);
     blocks(3).Note='Convexity = expected-rate average minus exact rate part. Approximate premium = exact premium minus this gap. No sign is forced.';
     blocks(4).Title='4. Keep the remaining fit error separate';
-    blocks(4).Formula={'$y_t^{\mathrm{GSW}}=q_t+TP_t+g_t$'; ...
-        '$g_t=y_t^{\mathrm{GSW}}-y_t^{\mathrm{model}}$'};
-    blocks(4).Values=sprintf('%.4f%% + (%.2f bp) + (%+.2f bp) = %.4f%%\nModel yield: %.4f%% | GSW: %.4f%%\nIdentity error: %.6f bp', ...
+    blocks(4).Formula={'$y_t^{\mathrm{obs}}=q_t+TP_t+g_t$'; ...
+        '$g_t=y_t^{\mathrm{obs}}-y_t^{\mathrm{model}}$'};
+    blocks(4).Values=sprintf('%.4f%% + (%.2f bp) + (%+.2f bp) = %.4f%%\nModel yield: %.4f%% | Observed: %.4f%%\nIdentity error: %.6f bp', ...
         100*rate,1e4*premium,1e4*gap,100*reference,100*fitted,100*reference,1e4*abs(p.identityError(index,j)));
-    blocks(4).Note='100 bp equals one percentage point. The GSW-minus-model gap is a pricing error, not an extra term premium.';
+    blocks(4).Note='100 bp equals one percentage point. The Observed-minus-model gap is a pricing error, not an extra term premium.';
     example.Context=sprintf('Section 2.2.2 | %s | %g-year bond (%d weeks) | applied lambda = %.6f | same fit as Pricing.', ...
         string(model.PricingDates(index),'dd-MMM-yyyy'),years,n,lambda);
     example.Numbers=struct('AverageExpectedRate',expected,'ExactRate',rate,'ExactPremium',premium, ...

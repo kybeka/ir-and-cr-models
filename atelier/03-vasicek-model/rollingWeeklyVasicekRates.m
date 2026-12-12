@@ -1,5 +1,7 @@
-function result = rollingWeeklyVasicekRates(weeks,rates,trainingWeeks,errorWeeks)
+function result = rollingWeeklyVasicekRates(weeks,rates,trainingWeeks,errorWeeks,options)
 % Each origin uses W observed rates ending at that origin, then predicts t+1.
+if nargin<5, options=struct(); end
+addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'common'));
 validateattributes(trainingWeeks,{'numeric'},{'scalar','finite','integer','>=',10});
 validateattributes(errorWeeks,{'numeric'},{'scalar','finite','integer','>=',2});
 weeks=weeks(:); rates=rates(:); n=numel(rates);
@@ -20,10 +22,10 @@ for origin=trainingWeeks:n
         status(origin)="No variation in training rates"; continue;
     end
     % The target observation is used only for scoring, never for this fit.
-    coefficients=design\y; residual=y-design*coefficients;
+    fitted=estimateRateAR1(x,y,mean(rates(rows)),options);
     start(origin)=weeks(rows(1)); pairs(origin)=numel(x);
-    a(origin)=coefficients(1); b(origin)=coefficients(2); theta(origin)=1-b(origin);
-    sigma(origin)=sqrt(sum(residual.^2)/(numel(x)-2));
+    a(origin)=fitted.a; b(origin)=fitted.b; theta(origin)=fitted.theta;
+    sigma(origin)=fitted.sigma;
     forecast(origin)=a(origin)+b(origin)*rates(origin);
     stable(origin)=b(origin)>0 && b(origin)<1;
     % Keep unstable AR(1) forecasts in the error score; do not force a rbar.

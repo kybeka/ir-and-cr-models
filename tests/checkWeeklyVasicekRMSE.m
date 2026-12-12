@@ -21,6 +21,7 @@ assert(abs(m.RateRMSE-1e4*m.sigma*sqrt((numel(m.Residual)-2)/numel(m.Residual)))
 assert(sum(isfinite(m.RateRMSEHistory.RMSE_bp))==numel(m.Residual)-51);
 out=tempname; mkdir(out); remove=onCleanup(@() rmdir(out,'s'));
 ui=WeeklyVasicekDashboard(fullfile(root,'data','raw'),out); closeUI=onCleanup(@() delete(ui.Figure));
+useOriginalModelSetup(ui);
 before=ui.Figure.UserData;
 ui.RateRMSEWindowWeeks.Value=26;
 feval(ui.RateRMSEWindowWeeks.ValueChangedFcn,ui.RateRMSEWindowWeeks,[]);

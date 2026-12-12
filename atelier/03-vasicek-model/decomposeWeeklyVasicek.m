@@ -19,6 +19,11 @@ parts.History=table(repmat(model.PricingDates,M,1),repmat(model.PricingSourceDat
     'VariableNames',{'Week','LastSourceDate','Years','AppliedLambda','GSWYield_decimal','ModelYield_decimal', ...
     'ExactRate_decimal','ExactPremium_decimal','AverageExpectedRate_decimal','ApproxPremium_decimal', ...
     'Convexity_decimal','GSWMinusModel_decimal'});
+if isfield(model.Settings,'Source') && strcmp(model.Settings.Source,'FRED daily')
+    parts.History.Properties.VariableNames=strrep(parts.History.Properties.VariableNames,'GSW','Observed');
+    parts.Summary.Properties.VariableNames=strrep(parts.Summary.Properties.VariableNames,'GSW','Observed');
+    parts.Latest.Properties.VariableNames=strrep(parts.Latest.Properties.VariableNames,'GSW','Observed');
+end
 end
 
 function result=summaryTable(parts,years,row)

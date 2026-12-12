@@ -31,7 +31,7 @@ for covariance={[1 2;2 1],[1 .3;.1 1],eye(3),[NaN 0;0 1]}
 end
 fig=uifigure('Name','N-Factor panel check','Position',[100 100 1200 760]); closeUI=onCleanup(@() delete(fig));
 layout=uigridlayout(fig,[1 1]); group=uitabgroup(layout); tab=uitab(group,'Title','N-Factor');
-ui=NFactorPanel(tab); weeklyVasicekTheme(fig);
+ui=NFactorPanel(tab); useOriginalModelSetup(ui); weeklyVasicekTheme(fig);
 assert(isequal({ui.Tabs.Children.Title},{'Estimation','Pricing','Term premium','Volatility'}));
 assert(isempty(ui.VolatilityAxes.Children) && isempty(ui.VolatilityTab.UserData));
 assert(contains(ui.VolatilityDetail.Text,'No N-Factor volatility values'));

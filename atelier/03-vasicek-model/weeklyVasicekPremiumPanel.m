@@ -37,7 +37,7 @@ clearResults('Fit pricing first. The term premium is then calculated from that s
 
     function update(candidate)
         model=candidate;
-        previous=maturity.Value; maturity.Items=cellstr(compose('%dY',model.Maturities));
+        previous=maturity.Value; maturity.Items=cellstr(compose('%gY',model.Maturities));
         if ismember(previous,maturity.Items), maturity.Value=previous; else, maturity.Value=maturity.Items{end}; end
         week.Items=cellstr(string(model.PricingDates,'yyyy-MM-dd')); week.Value=week.Items{end};
         controls={definition,view,week,maturity,explainButton};
@@ -52,7 +52,7 @@ clearResults('Fit pricing first. The term premium is then calculated from that s
     function draw(~,~)
         if isempty(model), return; end
         p=model.TermPremium; exact=strcmp(definition.Value,'Exact (handout)');
-        j=find(model.Maturities==sscanf(maturity.Value,'%d'),1);
+        j=find(model.Maturities==sscanf(maturity.Value,'%f'),1);
         if strcmp(view.Value,'Sample average')
             week.Enable='off'; explainButton.Enable='off'; row=[]; heading='Average over priced weeks';
         else
@@ -75,12 +75,12 @@ clearResults('Fit pricing first. The term premium is then calculated from that s
             exactPremium=p.exactPremium(row,:); approxPremium=p.approxPremium(row,:);
             gap=p.referenceGap(row,:); reference=p.referenceYield(row,:); convexity=p.convexity(row,:);
         end
-        values.Data={'GSW reference',sprintf('%.3f',100*reference(j)),'%'; ...
+        values.Data={'Observed yield',sprintf('%.3f',100*reference(j)),'%'; ...
             'Model yield',sprintf('%.3f',100*modelYield(j)),'%'; ...
             rateName,sprintf('%.3f',100*selectedRate(j)),'%'; ...
             premiumName,sprintf('%.2f',1e4*selectedPremium(j)),'bp'; ...
             'Convexity gap',sprintf('%.2f',1e4*convexity(j)),'bp'; ...
-            'Fit gap: GSW - model',sprintf('%+.2f',1e4*gap(j)),'bp'};
+            'Fit gap: data - model',sprintf('%+.2f',1e4*gap(j)),'bp'};
         if model.Settings.RollingLambda
             behavior=sprintf('Rolling lambda: %d-week windows. The premium changes with the applied lambda.',model.Settings.WindowWeeks);
         else
@@ -89,7 +89,7 @@ clearResults('Fit pricing first. The term premium is then calculated from that s
         note.Text=sprintf(['%s | %s\n%s\n\n', ...
             'Exact rate: keep random rate moves, set lambda to zero.\n', ...
             'Average rate: mean expected future short rates. Their gap is convexity.\n\n', ...
-            'The split explains the model yield. The GSW fit gap stays separate.'],heading,maturity.Value,behavior);
+            'The split explains the model yield. The data fit gap stays separate.'],heading,maturity.Value,behavior);
         cla(rateAx); plot(rateAx,model.Maturities,100*modelYield,'o-','Color',theme.Model,'LineWidth',1.8); hold(rateAx,'on');
         plot(rateAx,model.Maturities,100*exactRate,'s--','Color',theme.Observed,'LineWidth',1.5);
         plot(rateAx,model.Maturities,100*expected,'d:','Color',theme.Lambda,'LineWidth',1.5); hold(rateAx,'off'); grid(rateAx,'on');
@@ -133,9 +133,9 @@ clearResults('Fit pricing first. The term premium is then calculated from that s
                 'HorizontalAlignment','center','FontSize',10,'Color',bridgeAx.XColor);
         end
         yline(bridgeAx,0,':','Color',theme.Reference); hold(bridgeAx,'off'); grid(bridgeAx,'on');
-        bridgeAx.XTick=1:5; bridgeAx.XTickLabel={'Rate part','+ premium','Model','+ fit gap','GSW'};
+        bridgeAx.XTick=1:5; bridgeAx.XTickLabel={'Rate part','+ premium','Model','+ fit gap','Observed'};
         xlim(bridgeAx,[.4 5.6]); ylim(bridgeAx,[min([starts ends])-padding,max([starts ends])+3*padding]);
-        title(bridgeAx,'Rate + premium + fit gap = GSW'); ylabel(bridgeAx,'Annual rate (%)');
+        title(bridgeAx,'Rate + premium + fit gap = observed yield'); ylabel(bridgeAx,'Annual rate (%)');
     end
 
     function explain(~,~)

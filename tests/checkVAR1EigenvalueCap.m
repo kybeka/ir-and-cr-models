@@ -44,7 +44,7 @@ for cap=[0 1 NaN]
 end
 fig=uifigure('Name','N-Factor cap check','Position',[80 80 1200 800]); closeUI=onCleanup(@() delete(fig));
 layout=uigridlayout(fig,[1 1]); tabs=uitabgroup(layout); tab=uitab(tabs,'Title','N-Factor');
-ui=NFactorPanel(tab); assert(ui.CapEigenvalues.Value && isempty(ui.EstimationTab.UserData));
+ui=NFactorPanel(tab); useOriginalModelSetup(ui); assert(ui.CapEigenvalues.Value && isempty(ui.EstimationTab.UserData));
 prepared=ui.PrepareTransition(diag([1.2 .98]));
 assert(norm(prepared.B-diag([.95 .98]),'fro')<1e-12);
 assert(isequal(ui.EstimationTab.UserData.OriginalB,diag([1.2 .98])));

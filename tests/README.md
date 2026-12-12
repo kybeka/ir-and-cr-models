@@ -1,12 +1,26 @@
 # Checking the MATLAB scripts
 
+## Shared-code calculation comparison
+
+`checkReferenceCalculations` checks the supplied snapshot's scalar estimates, weekly PCA/VAR, covariance convention, lambda calibration, 10-week windows, maturity selection and stability caps against numerical targets from the shared code. It also checks that future pricing observations do not change an earlier rolling calibration with the physical estimates held fixed.
+
+`checkReferenceDashboard` exercises the new default setup through the full GUI, including anchored estimation, three-month maturities, independent pricing, rolling N-Factor lambdas, premium updates and saved runs.
+
+```matlab
+addpath('tests');
+checkReferenceCalculations;
+checkReferenceDashboard;
+```
+
+Older regression checks explicitly select the original GSW setup using `useOriginalModelSetup`, so their existing numerical baselines continue to test that option.
+
 Run `checkNFactorRiskPrices` for selected constant risk prices. It compares the scalar recursion with Vasicek, recovers known lambda vectors from separate bond recursions, compares selected fits with a stacked least-squares solve, and checks zero prices of risk, full shock covariance, extra factors, term-premium identities and invalid inputs. Nonzero fixed coefficients are checked against a separate regression with their contribution removed; free coefficients ignore their stored fixed inputs.
 
 Run `checkNFactorPricingDashboard` for the full course window. It checks the level-only default, fitting both lambdas, fixed-value inputs, unchanged VAR/PCA/Vasicek results, loss profiles, factor expansion, linked premium and volatility views, clearing old results, and saved checkbox choices and coefficients. Fixed values must survive factor-count and cap changes, and an all-fixed model uses the entered values without estimating them.
 
 The fixed-coefficient checks passed in MATLAB R2026a on December 7, 2026, including the full dashboard flow and existing estimation checks. Nonzero fixed inputs, ignored inputs for free coefficients, saved values and unchanged default fits were verified. Code analysis was clean.
 
-The pricing checks and the existing N-Factor estimation, cap and volatility checks passed in MATLAB R2026a on December 7, 2026. Code analysis was clean. Pricing, term-premium and volatility views were rendered and checked. With the default 2001-2026 sample, lambda 2 alone is about -0.11090 and yield RMSE is 52.7263 bp. Fitting both gives roughly [-0.04958, -0.05887] and 51.9677 bp. These are in-sample fits using the stated Cholesky shock convention.
+The pricing checks and the existing N-Factor estimation, cap and volatility checks passed in MATLAB R2026a on December 7, 2026. Code analysis was clean. Pricing, term-premium and volatility views were rendered and checked. With the original GSW 2001-2026 sample, lambda 2 alone is about -0.11090 and yield RMSE is 52.7263 bp. Fitting both gives roughly [-0.04958, -0.05887] and 51.9677 bp. These are in-sample fits using the stated Cholesky shock convention.
 
 Run `checkVAR1Estimation` for the PCA-based model's VAR calculation. It compares A and B with a separate OLS solve for one, two and three states, checks the full residual covariance and its two normalizations, tests weekly and monthly gaps, and checks changes of state units and basis. It also checks that capping B refits the intercept, residuals and covariance, while keeping the original fit. Unstable or near-unit fits do not report a reliable stationary mean.
 

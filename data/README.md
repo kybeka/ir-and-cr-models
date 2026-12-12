@@ -2,6 +2,18 @@
 
 All input files are in `raw/`. Keep their filenames and column names as they are: the scripts use them to find the right data.
 
+## Daily Treasury comparison data
+
+[`raw/us_treasury_yields.csv`](raw/us_treasury_yields.csv) is the snapshot shared alongside the other group's dashboard, kept unchanged. It contains 6,735 dates from 3 January 2000 through 7 December 2026 and 11 FRED Treasury series from one month to 30 years. The one-month series starts on 31 July 2001. Its overlapping one-month observations match our saved `DGS1MO.csv`.
+
+The dashboard's **FRED comparison** option uses this file without a download or API key. The [calculation guide](../atelier/CALCULATION_COMPARISON.md) explains sampling, quote conversion, PCA and covariance conventions. The longer yields are quoted par yields used as pricing proxies; GSW remains the zero-coupon alternative.
+
+SHA-256:
+
+```text
+4bb581c7184eb20be0eee86a1bb66bafec629359999b196fbcf3e71a353752cf
+```
+
 ## Files shared for the course
 
 These six files are stored exactly as received. Their column names use FRED series codes. We do not know when they were downloaded, and have not compared them with the latest online data.

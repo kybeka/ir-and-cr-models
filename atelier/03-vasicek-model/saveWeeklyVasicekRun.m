@@ -43,6 +43,10 @@ summary.ForecastWeeks=model.RateForecast.ScoredWeeks;
 summary.ForecastRMSE_bp=model.RateForecast.RMSE_bp;
 summary.LastRateForecastRMSE_bp=model.RateForecast.LastRateRMSE_bp;
 summary.UnstableRateWindows=model.RateForecast.UnstableWindows;
+summary.Source=string(s.Source); summary.RateEstimator=string(s.RateEstimator);
+summary.RawPersistence=model.RawPersistence; summary.PersistenceCapped=model.WasCapped;
+summary.RbarSE_pp=100*model.StandardErrors.rbar;
+summary.ThetaSE_weekly=model.StandardErrors.theta; summary.SigmaSE_bp=1e4*model.StandardErrors.sigma;
 writetable(summary,fullfile(staging,'summary.csv'));
 writetable(model.Parameters,fullfile(staging,'parameters.csv'));
 writetable(model.SampleAudit,fullfile(staging,'sample_audit.csv'));
@@ -61,13 +65,16 @@ for k=1:numel(model.Dates)
     rows=model.SourceRows{k};
     sourceWeeks=[sourceWeeks;repmat(model.Dates(k),numel(rows),1)]; %#ok<AGROW>
     sourceDays=[sourceDays;model.DailyData.Date(rows)]; %#ok<AGROW>
-    sourceRates=[sourceRates;model.DailyData.DGS1MO(rows)/100]; %#ok<AGROW>
+    rates=model.DailyData.DGS1MO(rows)/100;
+    if strcmp(s.Source,'FRED daily'), rates=treasuryContinuousYield(rates,1/12); end
+    sourceRates=[sourceRates;rates]; %#ok<AGROW>
 end
 writetable(table(sourceWeeks,sourceDays,sourceRates,'VariableNames',{'Week','SourceDate','Rate_decimal'}), ...
     fullfile(staging,'source_days.csv'));
 files="DGS1MO.csv";
+if strcmp(s.Source,'FRED daily'), files="us_treasury_yields.csv"; end
 if model.PricingComplete
-    files=[files;"feds200628.csv"];
+    if ~strcmp(s.Source,'FRED daily'), files=[files;"feds200628.csv"]; end
     writetable(model.Fit,fullfile(staging,'fit_by_maturity.csv'));
     n=numel(model.PricingDates); m=numel(model.Maturities);
     points=table(repmat(model.PricingDates,m,1),repelem(model.Maturities(:),n), ...

@@ -4,6 +4,7 @@ if nargin<1, previewDir=''; end
 root=fileparts(fileparts(mfilename('fullpath'))); addpath(fullfile(root,'atelier'));
 scratch=tempname; mkdir(scratch); removeScratch=onCleanup(@() rmdir(scratch,'s'));
 ui=CourseDashboard(fullfile(root,'data','raw'),scratch); closeUI=onCleanup(@() delete(ui.Figure));
+useOriginalModelSetup(ui);
 assert(isempty(ui.NFactor.ModelHost.UserData) && isempty(ui.NFactor.Pricing.ModelHost.UserData));
 assert(~ui.NFactor.Pricing.RiskChecks{1}.Value && ui.NFactor.Pricing.RiskChecks{2}.Value);
 beforePCA=ui.PCATab.UserData; beforeVasicek=ui.VasicekTab.UserData;

@@ -1,9 +1,15 @@
 function model = priceWeeklyVasicek(dataDir,estimate,settings)
 % Step 2 keeps the step 1 estimates fixed and matches yields on the source days.
+if ~isfield(settings,'Source'), settings.Source='GSW'; end
+if ~isfield(settings,'RateEstimator'), settings.RateEstimator='Plain OLS'; end
+assert(strcmp(estimate.Settings.Source,settings.Source) && strcmp(estimate.Settings.RateEstimator,settings.RateEstimator), ...
+    'Estimate rates again after changing the data source or rate estimator.');
 assert(estimate.Settings.StartDate==settings.StartDate && estimate.Settings.EndDate==settings.EndDate ...
     && strcmp(estimate.Settings.Sampling,settings.Sampling),'Estimate rates again after changing the dates or sampling rule.');
 tau=sort(unique(settings.Maturities(:)'));
-validateattributes(tau,{'double'},{'integer','>=',1,'<=',30,'nonempty'});
+validateattributes(tau,{'double'},{'positive','<=',30,'nonempty'});
+assert(all(abs(tau*52-round(tau*52))<1e-8),'Maturities must be whole numbers of weeks.');
+assert(estimate.b>0 && estimate.b<1,'Pricing requires positive, stable weekly persistence. Step 1 remains available.');
 assert(ismember(settings.Objective,{'Yield errors','Price errors'}),'Unknown pricing objective.');
 if ~isfield(settings,'RollingLambda'), settings.RollingLambda=false; end
 if ~isfield(settings,'WindowWeeks'), settings.WindowWeeks=260; end
@@ -11,25 +17,35 @@ if ~isfield(settings,'PricingEstimator'), settings.PricingEstimator='Plain LS'; 
 settings.RateRMSEWindowWeeks=estimate.Settings.RateRMSEWindowWeeks;
 settings.RateTrainingWeeks=estimate.Settings.RateTrainingWeeks;
 settings.ForecastRMSEWindowWeeks=estimate.Settings.ForecastRMSEWindowWeeks;
-file=fullfile(dataDir,'feds200628.csv');
-assert(isfile(file),'GSW data is missing. Step 1 is still available.');
-lines=splitlines(fileread(file)); h=find(startsWith(strtrim(lines),'Date,'),1);
-assert(~isempty(h),'Cannot find the GSW Date header.');
-G=readtable(file,'NumHeaderLines',h-1,'TreatAsMissing',{'NA',''}); G.Date=datetime(G.Date);
-assert(numel(unique(G.Date))==height(G),'The GSW file has duplicate dates.');
-names=cellstr(compose('SVENY%02d',tau));
-assert(all(ismember(names,G.Properties.VariableNames)),'Missing GSW maturities.');
-[found,gRows]=ismember(estimate.DailyData.Date,G.Date);
-yDaily=nan(height(estimate.DailyData),numel(tau));
-yDaily(found,:)=G{gRows(found),names}/100;
-yData=nan(numel(estimate.Dates),numel(tau));
-for k=1:numel(estimate.Dates)
-    values=yDaily(estimate.SourceRows{k},:);
-    if all(isfinite(values),'all'), yData(k,:)=mean(values,1); end
+settings.ReferenceCalculation=estimate.Settings.ReferenceCalculation; settings.MaxRoot=estimate.Settings.MaxRoot;
+if strcmp(settings.Source,'FRED daily')
+    selection=settings; selection.Frequency='Weekly Friday';
+    reference=readReferenceTreasury(dataDir,selection);
+    [found,rows]=ismember(estimate.SourceDates,reference.SourceDates);
+    yData=nan(numel(estimate.Dates),numel(tau));
+    assert(isequal(reference.Maturities,tau),'The selected Treasury maturities changed order.');
+    yData(found,:)=reference.Yields(rows(found),:);
+else
+    file=fullfile(dataDir,'feds200628.csv');
+    assert(isfile(file),'GSW data is missing. Step 1 is still available.');
+    lines=splitlines(fileread(file)); h=find(startsWith(strtrim(lines),'Date,'),1);
+    assert(~isempty(h),'Cannot find the GSW Date header.');
+    G=readtable(file,'NumHeaderLines',h-1,'TreatAsMissing',{'NA',''}); G.Date=datetime(G.Date);
+    assert(numel(unique(G.Date))==height(G),'The GSW file has duplicate dates.');
+    names=cellstr(compose('SVENY%02d',tau));
+    assert(all(ismember(names,G.Properties.VariableNames)),'Missing GSW maturities.');
+    [found,gRows]=ismember(estimate.DailyData.Date,G.Date);
+    yDaily=nan(height(estimate.DailyData),numel(tau));
+    yDaily(found,:)=G{gRows(found),names}/100;
+    yData=nan(numel(estimate.Dates),numel(tau));
+    for k=1:numel(estimate.Dates)
+        values=yDaily(estimate.SourceRows{k},:);
+        if all(isfinite(values),'all'), yData(k,:)=mean(values,1); end
+    end
 end
 complete=all(isfinite(yData),2); yData=yData(complete,:);
 rPricing=estimate.Rates(complete);
-assert(numel(rPricing)>10,'Not enough weeks with matching GSW yields. Step 1 is still available.');
+assert(numel(rPricing)>10,'Not enough weeks with matching pricing yields. Step 1 is still available.');
 theta=estimate.theta; rbar=estimate.rbar; sigma=estimate.sigma; Delta=estimate.Delta;
 pData=exp(-yData.*tau); nWeeks=round(tau/Delta); pick=nWeeks+1;
 [A0,B]=weeklyVasicekCoefficients(theta,rbar,sigma,0,Delta,max(nWeeks));
