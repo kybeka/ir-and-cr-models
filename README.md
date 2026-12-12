@@ -48,3 +48,9 @@ Use the [step-by-step walkthrough](atelier/WALKTHROUGH.md) alongside the scripts
 The scripts passed checks in MATLAB R2026a. The last month of GSW data is incomplete, and the shared PCA results use different settings from the script defaults. The guides explain both.
 
 Keep the original data and course materials unchanged. Follow the course rules on collaboration, sources, and AI use.
+## Presentation work
+
+The [presentation plan](atelier/PRESENTATION.md) tracks the shared comparison,
+continuous-time theory view, event study and simplified presentation interface.
+`buildCourseComparison` compares all models on the same source days and maturities;
+`saveCourseComparison` keeps the numerical results and input fingerprints together.
