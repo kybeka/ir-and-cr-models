@@ -1,10 +1,11 @@
 function theme = weeklyVasicekTheme(fig)
 % Shared colors for controls and charts. Calling this again preserves redraws.
-theme=struct('Canvas',[.075 .105 .09],'Surface',[.115 .15 .13], ...
-    'Input',[.16 .205 .18],'Alternate',[.14 .18 .155],'Text',[.91 .94 .90], ...
-    'Muted',[.68 .75 .70],'Grid',[.34 .42 .36],'Action',[.18 .39 .30], ...
-    'Observed',[.63 .77 .91],'Model',[.95 .68 .42],'Lambda',[.45 .80 .63], ...
-    'Premium',[.77 .67 .89],'Reference',[.81 .80 .69]);
+theme=struct('Canvas',[.110 .110 .129],'Surface',[.149 .149 .176], ...
+    'Input',[.188 .188 .224],'Alternate',[.165 .165 .192],'Text',[.925 .925 .945], ...
+    'Muted',[.66 .66 .71],'Grid',[.30 .30 .35],'Action',[.655 .545 .980], ...
+    'Violet',[.655 .545 .980],'OnViolet',[.090 .090 .106], ...
+    'Observed',[.50 .70 .94],'Model',[.95 .72 .40],'Lambda',[.44 .82 .71], ...
+    'Premium',[.94 .55 .49],'Reference',[.78 .78 .83]);
 if nargin==0, return; end
 fig.Color=theme.Canvas;
 objects=findall(fig);
@@ -21,7 +22,10 @@ for k=1:numel(objects)
         item.Color=theme.Surface; item.TextColor=theme.Text; item.Box='off'; item.FontSize=10;
     elseif isa(item,'matlab.ui.container.GridLayout')
         item.BackgroundColor=theme.Surface;
-    elseif isa(item,'matlab.ui.container.Tab') || isa(item,'matlab.ui.container.Panel')
+    elseif isa(item,'matlab.ui.container.Tab')
+        % MATLAB draws the tab buttons itself; only their titles can take a colour.
+        item.BackgroundColor=theme.Surface; item.ForegroundColor=theme.Violet;
+    elseif isa(item,'matlab.ui.container.Panel')
         item.BackgroundColor=theme.Surface;
         if isprop(item,'ForegroundColor'), item.ForegroundColor=theme.Text; end
     elseif isa(item,'matlab.ui.control.Table')
@@ -41,9 +45,9 @@ for k=1:numel(objects)
             case 'vasicek-canvas'
                 item.BackgroundColor=theme.Canvas;
             case 'vasicek-primary'
-                item.BackgroundColor=theme.Action; item.FontColor=theme.Text; item.FontWeight='bold';
+                item.BackgroundColor=theme.Action; item.FontColor=theme.OnViolet; item.FontWeight='bold';
             case 'vasicek-heading'
-                item.FontColor=theme.Lambda;
+                item.FontColor=theme.Violet;
             case {'vasicek-formula','vasicek-value'}
                 item.FontColor=theme.Text;
             case 'vasicek-metric'

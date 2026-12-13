@@ -31,15 +31,17 @@ for source={'GSW','FRED'}
     end
 end
 sentinel=uifigure('Visible','off'); closeSentinel=onCleanup(@() delete(sentinel));
+warningId='MATLAB:handle_graphics:exceptions:SceneNode';
+beforeWarning=warning('query',warningId);
 ui=CourseDashboard(dataDir,fullfile(scratch,'runs')); closeCourse=onCleanup(@() delete(ui.Figure));
+assert(isequal(warning('query',warningId),beforeWarning),'Startup changed the MATLAB warning settings.');
 useOriginalModelSetup(ui);
 assert(isvalid(sentinel),'The course launcher closed another window.');
-assert(isequal({ui.Tabs.Children.Title},{'PCA','Vasicek','Stochastic Volatility','N-Factor'}));
+assert(isequal({ui.Tabs.Children.Title},{'PCA','Vasicek','N-Factor'}));
 assert(isequal({ui.Vasicek.Tabs.Children.Title},{'Estimation','Pricing','Term premium','Calculations','Saved runs'}));
 assert(ui.Vasicek.Tabs.SelectedTab==ui.Vasicek.EstimationTab);
 assert(ui.Vasicek.Figure==ui.Figure && ui.Vasicek.ModelHost==ui.VasicekTab);
-assert(isempty(ui.StochasticVolatilityTab.UserData) && isempty(ui.NFactorTab.UserData));
-assert(isempty(findall(ui.StochasticVolatilityTab,'-isa','matlab.ui.control.UIAxes')));
+assert(isempty(ui.NFactorTab.UserData));
 assert(isequal({ui.NFactor.Tabs.Children.Title},{'Estimation','Pricing','Term premium','Volatility'}));
 assert(isempty(ui.NFactor.VolatilityAxes.Children) && isempty(ui.NFactor.VolatilityTab.UserData));
 beforeVasicek=ui.Vasicek.ModelHost.UserData; assert(beforeVasicek.PricingComplete,ui.Vasicek.Status.Text);
@@ -68,7 +70,7 @@ useOriginalModelSetup(standalone);
 assert(standalone.ModelHost==standalone.Figure && standalone.Figure.UserData.PricingComplete);
 assert(standalone.Tabs.SelectedTab==standalone.CalculationTab);
 assert(abs(standalone.Figure.UserData.rbar-beforeVasicek.rbar)<1e-12);
-fprintf('PASS: one course window, separate topic state, ten-week pricing, saved exports, placeholders and standalone launcher\n');
+fprintf('PASS: three workspace topics, restored warnings, independent state, ten-week pricing, saved exports and standalone launcher\n');
 end
 
 function reference=runReference(script)

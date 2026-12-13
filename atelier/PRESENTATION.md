@@ -1,7 +1,8 @@
 # Preparing the atelier presentation
 
-Use the current shared repository as the base. Keep one saved set of dates,
-maturities and estimation settings for the main comparison.
+Start with one question. How much better can we explain Treasury yields if
+we add one piece of information to the short rate? Keep the dates and
+maturities the same so the comparison is fair.
 
 ## Open the presentation
 
@@ -25,27 +26,48 @@ Choose **Light view** if the room or projector makes the dark view hard to read.
 | Time | View | What to explain |
 | --- | --- | --- |
 | 1 minute | The question | Compare all models on the same observations and maturities. |
-| 2 minutes | PCA | Level, slope and curvature; connect the factors to familiar yield averages and spreads. |
+| 2 minutes | PCA | Connect level, slope and curvature to familiar yield averages and spreads. |
 | 3 minutes | Vasicek weekly fit | Explain the long-run rate, slow mean reversion and unexpected weekly shock. |
-| 1 minute | Vasicek theory | Show one control, then restore the lecture example. These parameters are chosen, not fitted here. |
-| 4 minutes | N-Factor | Estimate dynamics first, then price risk. Compare constant and diagonal state-dependent prices. Show the forward-rate disclosure briefly. |
+| 1 minute | Vasicek theory | Move one slider, then restore the lecture example. These parameters come from the example. |
+| 4 minutes | N-Factor | Start with **Short rate + PC1**, then add PC2. Show how the pricing error changes. Compare the baseline with the handout model. |
 | 3 minutes | Term premium | Set both lambda0 and Lambda to zero for the physical component. Open the state breakdown for one date and maturity. |
 | 1 minute | Curve forecast | Show the past-only test and its no-change comparison. Discuss what failed as well as what improved. |
 
-Keep **Model checks** and **Event studies** available for questions. They are
-supporting analysis, rather than extra sections to rush through.
+Keep **Model checks** for questions about volatility and how long changes in rates last.
 
-On the saved FRED sample, the constant-price two-state model fits better than
-the three-state model: yield RMSE is 38.6 bp versus 59.3 bp (Vasicek: 60.1 bp).
-Allowing all constant shock prices still gives 37.8 bp versus 59.1 bp. The issue
-is not just the restriction on which shock is priced: adding PC2 changes the
-physical dynamics, and the second-stage constant-price fit cannot freely change
-the bond loadings.
+## What to say about the results
 
-With diagonal state dependence and the default PC1 shock selection, the two VAR
-RMSEs are about 35.2 bp and 54.6 bp. Each VAR now estimates an intercept and a
-slope for its selected shock price. Vasicek keeps the constant price in the
-handout's section 2. More states still do not automatically improve the fit.
+“With the short rate alone, our typical pricing error is about 60 basis points.
+Adding the level of the curve brings it down to 39. Adding the slope brings
+it back up to 59. The simpler two-variable model fits these yields best.”
+
+These are historical yield errors on the saved FRED sample. We measure them
+with root mean squared error (RMSE). A hundred basis points (bp) equal one
+percentage point.
+
+| Variables | Baseline | All constant risk prices estimated | Handout model |
+| --- | ---: | ---: | ---: |
+| Short rate | 60.1 bp | 60.1 bp | 60.1 bp |
+| Short rate + PC1 | 38.6 bp | 37.8 bp | 35.2 bp |
+| Short rate + PC1 + PC2 | 59.3 bp | 59.1 bp | 54.6 bp |
+
+**Why did adding PC2 make the fit worse?** Open **How do the risk prices
+affect the fit?** in chapter 05 of the baseline. By default, we price only
+the PC1 shock in both models with factors. Letting the model price every
+shock barely changes the result for PC2. That rules out this restriction as
+the main explanation for the gap in this sample.
+
+Adding PC2 changes how we estimate the variables move together each week.
+That first step fixes how strongly each bond reacts to the variables. A
+constant risk price can shift the intercept at each maturity. It cannot
+change those sensitivities. The handout model lets the price of risk vary
+with the state, so it can change the sensitivities too.
+
+**Does the best fit also give the best forecast?** In chapter 07, keep
+**Short rate + PC1** in the baseline. For the 10-year yield, the 13-week
+forecast had an error of 43.4 bp, compared with 47.9 bp for keeping today's
+yield unchanged. For the 1-year yield, we got 105.3 bp against 60.9 bp.
+We beat the simple forecast at three of the eight maturities.
 
 The main PCA uses daily changes; the VAR separately uses weekly yield levels.
 Rolling pricing windows refit the risk-price intercepts while PCA, physical
@@ -89,9 +111,10 @@ motivates studying changing volatility; this project does not estimate a
 stochastic-volatility model.
 
 See [the handout calculation map](FACTOR_YIELDS.md) for the equations and code.
-Gabriele's 13 December bundle supplied the starting PCA-spread, forecast and
-empirical-diagnostic additions. The integration adds past-only training,
-observed-yield coverage and consistent change-volatility calculations.
+Gabriele contributed the PCA and spread comparison, forecast and model checks,
+the presentation colours and the question about pricing all shocks. The
+forecast test fits the model on earlier data and checks it against later
+observed yields.
 
 ## Optional FRED connection
 
@@ -108,35 +131,6 @@ class data stay available. No download is needed to present the saved report.
 The implementation follows the [FRED observations API](https://fred.stlouisfed.org/docs/api/fred/series_observations.html).
 Automated checks use simulated responses; an authenticated live download requires
 your locally configured key.
-
-## Milestones
-
-1. Compare Vasicek, `[r, PC1]` and `[r, PC1, PC2]` on the same source days and
-   maturities. Save the settings, coefficients and results together.
-2. Add the continuous-time Vasicek theory view. Explain its annual units and
-   distinguish chosen-parameter curves from a fitted model. The user confirmed
-   the same scope as the other group: theoretical curves plus weekly empirical estimation.
-3. Add the handout's state-dependent prices, state decomposition and forwards.
-   Retain event studies and priced-shock attribution as supporting views.
-4. Provide a calm, readable presentation view and keep the full workspace for
-   detailed analysis. Use the same validated results in MATLAB and an offline
-   HTML companion. Include a short walkthrough suitable for a 15-minute presentation.
-5. Provide an optional FRED refresh using a private local key. Keep saved data
-   and offline presentation runs available; never embed the key in HTML or Git.
-
-Each completed milestone gets appropriate calculation and UI checks, a
-conventional commit, a GitHub push and a verified update of the Desktop checkout.
-
-## Design direction
-
-Keep the existing forest-green, blue, amber and sage palette. Use generous
-spacing, readable formulas and plain English. Start with the question a chart
-answers. Keep matrices, diagnostics and less-used settings in the full workspace.
-
-The presentation covers PCA, weekly Vasicek, the three-state VAR, constant and
-state-dependent pricing, term premiums, forwards and a past-only curve test.
-Stochastic volatility remains a separate topic. Historical fits and predictions
-are labelled separately.
 
 ## Build a matched comparison
 

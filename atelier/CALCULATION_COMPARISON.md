@@ -42,7 +42,7 @@ Pricing holds the Step 1 estimates fixed and minimizes squared **yield errors**.
 
 In N-Factor, select the maturities that enter the fit. Unselected maturities can still be inspected. Rolling calibration uses the selected number of trailing observations, with a minimum of 10. With weekly data, these are 10-week windows.
 
-Rolling calibration refits lambda only. PCA and the VAR stay fixed. Its errors are historical fits, not forecasts on unseen data. The separate Vasicek forecast view continues to estimate each rate model using past observations only.
+Rolling calibration refits the risk-price intercepts only. PCA, the VAR and any state-dependent slopes stay fixed. Its errors measure historical fit. The separate Vasicek forecast view estimates each rate model using past observations only.
 
 Term premiums use the same fitted prices and lambdas. With rolling lambdas, each endpoint has its own premium. Saved runs include the settings, source dates, fitted maturities and `risk_prices_over_time.csv`; the full-sample lambda reference is saved separately from rolling means and latest values.
 
@@ -57,10 +57,20 @@ For 3 August 2001 through 6 November 2026, using Friday observations:
 
 For the two-state model `[short rate, PC1]`, fitting both lambdas gives **37.778652 bp** yield RMSE over the full sample and **12.646019 bp** with 10-week recalibration. Fitting only lambda 2 gives **38.577752 bp** over the full sample. These targets were compared directly with the supplied code on the same data and dates.
 
-To check the calculations and GUI:
+Chapter 05 also repeats the comparison with PC2 included. Estimating all three constant risk prices reduces RMSE from 59.30 to 59.07 bp. Both fits use the same weekly dynamics, dates and maturities. See the [walkthrough](PRESENTATION.md#what-to-say-about-the-results) for the comparison with state-dependent risk prices.
+
+## Forecasts and volatility
+
+Chapter 07 fits PCA, weekly dynamics and risk prices on the first 80% of the sample. At each later forecast date it uses the information available then and compares its 13-week prediction with observed yields. It also scores a simple prediction that keeps the current curve unchanged.
+
+Chapter 08 compares total weekly changes, including the predictable part. The N-Factor volatility chart answers a separate question. It measures only the unexpected part of the next move at each maturity.
+
+Run the calculation and dashboard checks in MATLAB.
 
 ```matlab
 addpath('tests');
 checkReferenceCalculations;
 checkReferenceDashboard;
+checkCourseAnalysis;
+checkPresentationExamples;
 ```

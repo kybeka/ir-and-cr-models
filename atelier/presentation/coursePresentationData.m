@@ -1,6 +1,5 @@
-function report = coursePresentationData(comparison,dataDir)
+function report = coursePresentationData(comparison,~)
 % A public, JSON-ready view of MATLAB results; no keys or private paths.
-if nargin<2, dataDir=''; end
 c=comparison; s=c.Settings; p=c.PCA; rate=c.Rate;
 report=struct('schemaVersion',2,'generatedAt',char(datetime('now','Format','yyyy-MM-dd HH:mm:ss')), ...
     'title','Interest Rate & Credit Risk Models', ...
@@ -62,25 +61,15 @@ end
 theory=vasicekTheoryCurve(0:.25:30,[.03 .04 .05 .06 .07]);
 report.theory=struct('parameters',theory.Parameters,'tau',theory.Tau,'rates',theory.ShortRates, ...
     'yields',theory.Yields,'longYield',theory.LongYield,'riskNeutralMean',theory.RiskNeutralMean);
-report.events=struct([]);
-if ~isempty(dataDir)
-    for offset=[0 1 3 6]
-        list=coursePCAEvents(c,dataDir,offset);
-        for k=1:numel(list)
-            item=struct('key',list(k).Key,'name',list(k).Name,'note',list(k).Note, ...
-                'sourceURL',list(k).SourceURL,'windowMonths',offset,'available',list(k).Available, ...
-                'message',list(k).Message,'result',[]);
-            if item.available
-                e=list(k).Result;
-                item.result=struct('beforeDate',iso(e.BeforeDate),'afterDate',iso(e.AfterDate), ...
-                    'first',iso(e.RequestedFirst),'last',iso(e.RequestedLast), ...
-                    'maturities',e.Maturities,'before',e.Before,'after',e.After, ...
-                    'changeBP',e.ChangeBP,'factorChangeBP',e.FactorChangeBP, ...
-                    'contributionBP',e.ContributionBP,'otherBP',e.OtherBP, ...
-                    'pathDates',{cellstr(iso(e.PathDates))},'factorPathBP',e.FactorPathBP);
-            end
-            if isempty(report.events), report.events=item; else, report.events(end+1)=item; end
-        end
+% Reprice the same VARs with every constant shock price free. Only the
+% pricing restriction changes, so each error is comparable to the main fit.
+if ~s.RollingLambda && strcmp(s.RiskPriceModel,'Constant') && strcmp(s.RiskSelection,'Level shock only')
+    for k=2:3
+        m=c.Models(k); f=m.Fit;
+        if rank(f.Exposure)<k, continue; end
+        allPrices=fitNFactorRiskPrices(m.Dynamics.A,m.Dynamics.B,f.Omega,c.Data.States(:,1:k), ...
+            c.Maturities,f.ObservedYields,c.Data.Delta,true(k,1),zeros(k,1));
+        report.models(k).allShocksRMSE=allPrices.YieldRMSE;
     end
 end
 fc=courseCurveForecast(c,13);

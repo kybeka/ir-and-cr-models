@@ -4,7 +4,7 @@ Notes, MATLAB code, and data for the atelier part of the course at USI.
 
 ## Where to start
 
-Start with the [course dashboard](atelier/COURSE_DASHBOARD.md). Its guided presentation covers PCA, weekly Vasicek, continuous-time theory, N-Factor estimation, term premiums and two historical event studies. Choose **Full workspace** for the detailed controls and diagnostics.
+Start with the [course dashboard](atelier/COURSE_DASHBOARD.md). The presentation follows Treasury yields from PCA and weekly Vasicek through bond pricing and term premiums. It ends with a 13-week forecast test and model checks. Choose **Full workspace** for detailed controls and diagnostics.
 
 For a presentation without MATLAB, open [presentation/index.html](presentation/index.html) in a browser. It includes the saved calculations, charts and fonts and works offline. The [presentation walkthrough](atelier/PRESENTATION.md) explains the sequence and results.
 
@@ -33,12 +33,18 @@ Open the [atelier guide](atelier/README.md), pick a topic, and run its MATLAB sc
 
 Use the [step-by-step walkthrough](atelier/WALKTHROUGH.md) alongside the scripts to understand the charts and results.
 
-| Topic | What it does |
-| --- | --- |
-| [1. Yield curves](atelier/01-yield-curves/InteractiveYieldCurve.m) | Shows how US Treasury yields changed over time. You can play the chart and save a video. |
-| [2. PCA](atelier/02-principal-component-analysis/YieldCurvePCA.m) | Finds the main patterns in how the yield curve moves. |
-| [3. Weekly Vasicek](atelier/03-vasicek-model/WeeklyVasicekDashboard.m) | Estimates weekly rates, fits bond pricing, and extracts the term premium. |
-| [4. N-Factor](atelier/COURSE_DASHBOARD.md#n-factor-estimate-pca-and-var) | Fits the PCA-based VAR and selected risk prices, then shows term premiums and volatility by maturity. |
+## Project steps and where to find them
+
+| Step | What to show | Presentation |
+| --- | --- | --- |
+| 1.1 [PCA](atelier/02-principal-component-analysis/) | How much of the movement in yields can three components explain? | 02 |
+| 1.2 [PCA factors](atelier/COURSE_DASHBOARD.md#pca) | Follow level, slope and curvature over time and compare them with simple yield averages and spreads. | 02 |
+| 2. [Vasicek](atelier/03-vasicek-model/WeeklyVasicekDashboard.m) | Estimate the weekly rate, price bonds and split the yield into a rate component and a term premium. | 03, 04, 06 |
+| 3. [Vasicek plus one factor](atelier/04-n-factor-model/) | Choose **Short rate + PC1** in N-Factor. Does adding the level of the curve improve the fit? | 05, 06 |
+
+For an extension, add PC2 and compare the pricing errors. Chapter 07 tests predictions on later dates. Chapter 08 checks whether the model reproduces the movements we see in the data.
+
+The standalone [yield curve animation](atelier/01-yield-curves/InteractiveYieldCurve.m) lets you play the history of US Treasury yields and save a video.
 
 ## What is in each folder?
 
@@ -52,9 +58,3 @@ Use the [step-by-step walkthrough](atelier/WALKTHROUGH.md) alongside the scripts
 The scripts passed checks in MATLAB R2026a. The last month of GSW data is incomplete, and the shared PCA results use different settings from the script defaults. The guides explain both.
 
 Keep the original data and course materials unchanged. Follow the course rules on collaboration, sources, and AI use.
-## Presentation work
-
-The [presentation plan](atelier/PRESENTATION.md) tracks the shared comparison,
-continuous-time theory view, event study and simplified presentation interface.
-`buildCourseComparison` compares all models on the same source days and maturities;
-`saveCourseComparison` keeps the numerical results and input fingerprints together.

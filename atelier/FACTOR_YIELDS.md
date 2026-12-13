@@ -80,6 +80,6 @@ shared class example. Converting compounding does not produce zero-coupon
 yields. Select **GSW** for the zero-coupon yield data that more directly match
 the handout's setup. The observed one-month rate remains a short-rate proxy.
 
-The continuous-time theory illustration, event studies, forecasting checks and
+The continuous-time theory illustration, forecasting checks and
 empirical diagnostics go beyond this discrete-time handout. A stochastic-volatility
 model remains a separate topic and is not claimed here.

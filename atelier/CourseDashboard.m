@@ -19,16 +19,13 @@ drawnow; resizeViews([],[]);
 workspaceLayout=uigridlayout(workspace,[1 1]); workspaceLayout.Padding=[0 0 0 0];
 tabs=uitabgroup(workspaceLayout);
 pcaTab=uitab(tabs,'Title','PCA'); vasicekTab=uitab(tabs,'Title','Vasicek');
-svTab=uitab(tabs,'Title','Stochastic Volatility'); nFactorTab=uitab(tabs,'Title','N-Factor');
-placeholder(svTab,'Stochastic volatility','TODO');
+nFactorTab=uitab(tabs,'Title','N-Factor');
 weeklyVasicekTheme(fig); drawnow;
-pca=YieldCurvePCAPanel(pcaTab,dataDir,fullfile(outputDir,'pca-dashboard','runs'));
-nFactor=NFactorPanel(nFactorTab,dataDir,fullfile(outputDir,'n-factor','runs'),pca);
-vasicek=WeeklyVasicekDashboard(dataDir,fullfile(outputDir,'vasicek-dashboard','runs'),vasicekTab);
+[pca,vasicek,nFactor]=buildWorkspace(pcaTab,vasicekTab,nFactorTab,dataDir,outputDir);
 guided=CoursePresentationPanel(presentation,dataDir,fullfile(outputDir,'presentation'),@showWorkspace);
 tabs.SelectedTab=pcaTab; weeklyVasicekTheme(fig);
 ui=struct('Figure',fig,'Tabs',tabs,'PCATab',pcaTab,'VasicekTab',vasicekTab, ...
-    'StochasticVolatilityTab',svTab,'NFactorTab',nFactorTab,'PCA',pca,'Vasicek',vasicek,'NFactor',nFactor, ...
+    'NFactorTab',nFactorTab,'PCA',pca,'Vasicek',vasicek,'NFactor',nFactor, ...
     'Presentation',guided,'PresentationHost',presentation,'WorkspaceHost',workspace, ...
     'ViewChoice',viewChoice,'ShowWorkspace',@showWorkspace,'ShowPresentation',@showPresentation);
 changeView([],[]);
@@ -54,8 +51,12 @@ changeView([],[]);
     end
 end
 
-function placeholder(parent,title,message)
-layout=uigridlayout(parent,[4 1]); layout.RowHeight={32,28,28,'1x'}; layout.Padding=[28 28 28 28];
-uilabel(layout,'Text',title,'FontSize',20,'FontWeight','bold','Tag','vasicek-heading');
-uilabel(layout,'Text',message,'FontSize',14);
+function [pca,vasicek,nFactor]=buildWorkspace(pcaTab,vasicekTab,nFactorTab,dataDir,outputDir)
+% Hidden axes briefly have no size. Restore the warning even if a panel fails.
+previous=warning('off','MATLAB:handle_graphics:exceptions:SceneNode');
+restoreWarning=onCleanup(@() warning(previous));
+pca=YieldCurvePCAPanel(pcaTab,dataDir,fullfile(outputDir,'pca-dashboard','runs'));
+nFactor=NFactorPanel(nFactorTab,dataDir,fullfile(outputDir,'n-factor','runs'),pca);
+vasicek=WeeklyVasicekDashboard(dataDir,fullfile(outputDir,'vasicek-dashboard','runs'),vasicekTab);
+drawnow;
 end

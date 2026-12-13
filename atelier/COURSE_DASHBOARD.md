@@ -17,7 +17,6 @@ Use the top-right selector or **Full workspace** in the presentation sidebar for
 | --- | --- |
 | PCA | Daily or monthly yield data, component loadings, explained variation, factor histories, and reconstruction errors. |
 | Vasicek | Estimation, Pricing, and Term premium, with Calculations and Saved runs after those three stages. |
-| Stochastic Volatility | Empty TODO section. |
 | N-Factor | PCA-based VAR estimation, constant or diagonal state-dependent risk prices, yield fits, forwards, individual-factor contributions, volatility by maturity, and saved runs. |
 
 ## PCA
@@ -38,9 +37,9 @@ Existing saved Vasicek runs are read from the same `results/generated/vasicek-da
 
 PCA, Vasicek and N-Factor keep separate settings and results. The comparison PCA can use daily changes, while Vasicek and N-Factor use Friday end-of-period observations. Changing one topic does not refit another. N-Factor can copy PCA settings, then recalculate its own factors on matched dates. The launcher does not run the old scripts that clear the workspace or close other figures.
 
-## What remains
+## Where to see volatility
 
-The earlier interactive yield-curve animation remains a standalone script. Stochastic Volatility remains a TODO section in the full workspace. N-Factor supports the diagonal state-dependent capital Lambda matrix in equation (10), alongside the original constant-price baseline. Full-workspace topics keep independent settings; the presentation comparison explicitly uses a common sample.
+Open **N-Factor → Volatility** to see how the size of an unexpected yield move varies by maturity. Chapter 08, **Model checks**, compares the size of total weekly changes in the model and data. It also shows whether bigger moves tend to occur when rates are higher. The analysis stops short of fitting a stochastic-volatility model.
 
 ## N-Factor: estimate PCA and VAR
 

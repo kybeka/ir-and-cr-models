@@ -5,14 +5,15 @@
 ```matlab
 addpath('tests');
 checkCourseComparison;
+checkCourseAnalysis;
 checkPresentationExamples;
 checkCoursePresentationDashboard;
 checkCourseFREDRefresh;
 ```
 
 These checks cover matching samples, independent bond recursions, the premium
-split, continuous-time theory limits, an independent integral, the event study's
-shared PCA basis, offline export, the MATLAB/HTML action bridge, saved-run
+split, continuous-time theory limits, an independent integral, the all-shock
+pricing comparison, simulated forecast bands, offline export, the MATLAB/HTML action bridge, saved-run
 reopening and preserving valid results after a failed run. The FRED check uses
 simulated responses and does not use a real key or make a network request.
 
@@ -22,7 +23,7 @@ The existing course and shared-code regression checks remain applicable in
 `node tests/checkPresentationWeb.js` checks the browser's adjustable theory
 formula against the MATLAB values embedded in the saved report. It needs Node
 but no installed JavaScript packages. Browser review covered navigation, formulas,
-model and maturity choices, theory controls, event windows, light/dark views and
+model and maturity choices, theory controls, factor breakdowns, light/dark views and
 projector-size layouts. The automated browser file-picker check was interrupted
 by a tool failure; MATLAB saved-run reopening passed its integration check.
 
@@ -187,8 +188,7 @@ covariance and the PCA/spread interpretation.
 
 Run `checkNFactorHandoutDashboard` for the native state-price controls, physical
 estimation remaining unchanged, forward charts, date-specific component totals
-and saved/reopened state-dependent results. Existing pricing, presentation,
-event and workspace checks remain relevant. `checkPresentationWeb.js` verifies
+and saved/reopened state-dependent results. `checkPresentationWeb.js` verifies
 that the browser's component tables reconstruct MATLAB's saved yields and rate
 components, in addition to the continuous-time theory comparison.
 

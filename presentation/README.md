@@ -10,7 +10,7 @@ using PCA weights and model parameters fitted on an earlier training period.
 
 ![The guided view inside MATLAB](preview.png)
 
-The theory controls, model/maturity choices and event windows are interactive.
+Change the theory sliders, switch models or select a date and maturity to see the yield breakdown.
 The empirical results use the saved sample. To estimate new settings, open the
 MATLAB course dashboard, change **Sample & method**, and export the updated view.
 

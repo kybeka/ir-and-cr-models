@@ -1,6 +1,6 @@
 # Using the atelier scripts
 
-For one window covering the project, launch [CourseDashboard.m](CourseDashboard.m). The [course dashboard guide](COURSE_DASHBOARD.md) explains PCA, the nested Vasicek stages, and N-Factor estimation. Stochastic Volatility is prepared for later class work.
+For one window covering the project, launch [CourseDashboard.m](CourseDashboard.m). The [course dashboard guide](COURSE_DASHBOARD.md) explains PCA, the Vasicek stages, and N-Factor estimation and pricing.
 
 ```matlab
 addpath('atelier');

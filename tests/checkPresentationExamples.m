@@ -1,5 +1,5 @@
 function checkPresentationExamples
-% Theory limits, independent bond formula and event reconstruction on one PCA.
+% Check the theory, model comparison and forecast bands in the exported report.
 root=fileparts(fileparts(mfilename('fullpath'))); addpath(genpath(fullfile(root,'atelier')));
 c=vasicekTheoryCurve([0 1e-9 10 2000],[.03 .07]);
 assert(max(abs(c.Yields(:,1)-[.03;.07]))<eps);
@@ -22,20 +22,24 @@ assert(contains(html,'CoursePresentation') && contains(html,'data:font/ttf;base6
 assert(~contains(html,'{{DATA}}') && ~contains(html,'fonts.googleapis.com'));
 saved=jsondecode(fileread(fullfile(scratch,'presentation-data.json')));
 assert(isequal(saved.models(3).modelYields,report.models(3).modelYields));
-for months=[0 1 3 6]
-    events=coursePCAEvents(comparison,fullfile(root,'data','raw'),months);
-    assert(all([events.Available]),'The baseline should cover both chosen events.');
-    for k=1:numel(events)
-        e=events(k).Result;
-        assert(isequal(e.Weights,comparison.PCA.Loadings(:,1:3)));
-        assert(max(abs(sum(e.ContributionBP,2)+e.OtherBP-e.ChangeBP'))<1e-10);
-        assert(max(abs(e.FactorChangeBP-e.ChangeBP*e.Weights))<1e-10);
-        assert(e.BeforeDate<e.RequestedFirst && e.AfterDate<=e.RequestedLast+calmonths(months));
-        assert(strcmp(e.PCAFrequency,'Daily') && e.PCAUseChanges);
-    end
+assert(isfield(saved,'forecast') && saved.forecast.available && isfield(saved,'facts') && ~isfield(saved,'events'));
+assert(numel(saved.pca.spreads.correlation)==3);
+allPrices=buildCourseComparison([],struct('RiskSelection','All shocks'));
+for k=2:3
+    assert(abs(saved.models(k).allShocksRMSE-allPrices.Models(k).Fit.YieldRMSE)<1e-9);
 end
-short=buildCourseComparison(fullfile(root,'data','raw'),struct('EndDate',datetime(2010,1,1)));
-unavailable=coursePCAEvents(short,fullfile(root,'data','raw'));
-assert(~any([unavailable.Available]),'Events outside the selected sample must not silently use other dates.');
-fprintf('PASS: continuous-time theory, slide values, independent integral, shared PCA event basis, reconstruction and unavailable windows\n');
+% Compare the latest three-state forecast with simulated weekly rate paths.
+v=comparison.Models(3); d=v.Dynamics; f=v.Fit;
+stream=RandStream('mt19937ar','Seed',7);
+count=20000; X=repmat(comparison.Data.States(end,1:3)',1,count);
+for step=1:saved.forecast.horizonWeeks
+    X=d.A+d.B*X+f.Sigma*randn(stream,3,count);
+end
+Y=-(f.BondA'+f.BondB'*X)./comparison.Maturities(:);
+forecast=saved.forecast.models(3);
+sd=forecast.latestSD(:);
+assert(all(abs(mean(Y,2)-forecast.latestExpected(:))<5*sd/sqrt(count)));
+assert(all(abs(std(Y,0,2)./sd-1)<.03),'The latest forecast band differs from simulated VAR paths.');
+assert(max(abs(saved.facts.models(1).changeCorrelation-1),[],'all')<1e-10);
+fprintf('PASS: theory, pricing restrictions, forecast simulation, spreads and model checks in the saved report\n');
 end

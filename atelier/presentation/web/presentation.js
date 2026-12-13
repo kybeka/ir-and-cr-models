@@ -34,19 +34,17 @@
   const maturity = value => value < 1 ? `${Math.round(value * 12)}M` : `${value}Y`;
   const topics = [
     ['overview', 'The question'], ['pca', 'PCA · factors'], ['vasicek', 'Vasicek · weekly fit'],
-    ['theory', 'Vasicek · theory'], ['factors', 'N-Factor · VAR'], ['premium', 'Term premium'], ['forecast', 'Curve forecast'], ['facts', 'Model checks'], ['events', 'Event studies']
+    ['theory', 'Vasicek · theory'], ['factors', 'N-Factor · VAR'], ['premium', 'Term premium'], ['forecast', 'Curve forecast'], ['facts', 'Model checks']
   ];
   let report = JSON.parse($('course-data').textContent);
   let bridge = null;
   let requestId = 0;
   let noticeTimer = null;
   let activeTopic = topics.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
-  let modelIndex = 2;
+  let modelIndex = 1;
   let maturityIndex = Math.max(0, report.sample.maturities.indexOf(10));
   let forecastCase = 'completed';
   let componentDateIndex = -1;
-  let eventKey = 'covid';
-  let eventMonths = 0;
   let theoryParameters = { ...report.theory.parameters };
 
   function colors() {
@@ -126,32 +124,6 @@
     });
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Variance explained by every principal component" style="font:16px Public Sans,sans-serif;fill:${c['chart-text']}">${out}</svg>`;
   }
-  function contributionsChart(maturities, components, actual) {
-    const c = colors(), palette = [c.blue, c.sage, c.plum, c.muted], names = ['PC1 · level', 'PC2 · slope', 'PC3 · curvature', 'Other components'];
-    const width = 640, height = 290, left = 60, bottom = 46, top = 20;
-    const sums = components.map(row => [row.filter(v => v > 0).reduce((a, b) => a + b, 0), row.filter(v => v < 0).reduce((a, b) => a + b, 0)]);
-    let low = Math.min(0, ...sums.map(v => v[1]), ...actual), high = Math.max(0, ...sums.map(v => v[0]), ...actual);
-    const margin = Math.max((high - low) * .13, 1); low -= margin; high += margin;
-    const dx = (width - left - 24) / maturities.length;
-    const Y = value => height - bottom - (value - low) / (high - low) * (height - bottom - top);
-    let out = '';
-    for (let j = 0; j < 5; j++) {
-      const value = low + (high - low) * j / 4;
-      out += `<line x1="${left}" x2="${width - 24}" y1="${Y(value)}" y2="${Y(value)}" stroke="${c.grid}"/><text x="${left - 10}" y="${Y(value) + 4}" text-anchor="end">${num(value, 0)}</text>`;
-    }
-    components.forEach((row, i) => {
-      let positive = 0, negative = 0;
-      row.forEach((value, j) => {
-        const start = value >= 0 ? positive : negative;
-        const end = start + value;
-        out += `<rect x="${left + dx * (i + .23)}" y="${Y(Math.max(start, end))}" width="${dx * .54}" height="${Math.max(.1, Math.abs(Y(start) - Y(end)))}" fill="${palette[j]}"/>`;
-        if (value >= 0) positive = end; else negative = end;
-      });
-      out += `<circle cx="${left + dx * (i + .5)}" cy="${Y(actual[i])}" r="3" fill="${c.text}"/><text x="${left + dx * (i + .5)}" y="${height - 22}" text-anchor="middle">${maturity(maturities[i])}</text>`;
-    });
-    out += `<line x1="${left}" x2="${width - 24}" y1="${Y(0)}" y2="${Y(0)}" stroke="${c['chart-text']}"/>`;
-    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="The change at each maturity, split into three PCA contributions and the remainder" style="font:16px Public Sans,sans-serif;fill:${c['chart-text']}">${out}</svg>${legend(names.map((label, j) => ({ label, color: palette[j] })).concat({ label: 'Actual move · dot', color: c.text }))}`;
-  }
   function stats(items) {
     return `<div class="stats-strip">${items.map(([label, value, meaning]) => `<div class="stat"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-meaning">${meaning}</div></div>`).join('')}</div>`;
   }
@@ -172,11 +144,11 @@
     const c = colors(), s = report.sample, best = report.models.reduce((a, b) => a.yieldRMSE < b.yieldRMSE ? a : b);
     const x = s.maturities, observed = x.map((_, j) => mean(column(s.yields, j)) * 100);
     const series = [{ label: 'Observed curve', color: c.text, values: observed, dashed: true }, ...report.models.map((m, i) => ({ label: i === 0 ? 'Vasicek' : `${i + 1} states`, color: [c.amber, c.blue, c.sage][i], values: m.averageYield.map(v => v * 100) }))];
-    const fitType = report.settings.rolling ? `${report.settings.windowWeeks}-week rolling risk prices` : 'Full-sample risk prices';
+    const fitType = report.models[1].stateDependent ? 'State-dependent VAR risk prices' : report.settings.rolling ? 'Risk prices refitted each week' : 'Constant VAR risk prices';
     return chapter('01', 'Can a few factors explain the curve?', 'We start with Treasury yields, estimate how rates move, then price bonds. Every model uses the same sample and maturities.') +
-      stats([['Matched pricing sample', `${s.pricingWeeks.toLocaleString()} weeks`, 'Friday end-of-period observations'], ['Yield maturities', `${s.maturities.length}`, `${maturity(s.maturities[0])} to ${maturity(s.maturities.at(-1))}`], ['Calibration', report.settings.rolling ? `${report.settings.windowWeeks} weeks` : 'Full sample', fitType]]) +
-      `<div class="chart-row"><div>${plot('Average yield curve', 'Annual yield · %', lineChart(x, series, { label: 'Observed average curve compared with all three fitted models' }), 'The same observed curve is used for every model.')}</div><div><div class="section-head"><div><h2>How close is the fit?</h2><p>Historical yield errors · smaller RMSE is better</p></div></div>${comparisonTable()}<p class="table-explainer">1 basis point (bp) = 0.01 percentage point. These are pricing errors inside the calibration sample, not forecast errors.</p></div></div>` +
-      `<p class="takeaway"><strong>What we find:</strong> ${esc(best.name)} gives the lowest pricing RMSE under these settings. ${report.models[2].yieldRMSE > report.models[1].yieldRMSE ? 'Adding PC2 does not improve this fitted model. More states do not automatically improve pricing or forecasts.' : 'The richer model improves this historical fit; that alone does not prove better forecasting.'}</p>` +
+      stats([['Matched pricing sample', `${s.pricingWeeks.toLocaleString()} weeks`, 'Friday end-of-period observations'], ['Yield maturities', `${s.maturities.length}`, `${maturity(s.maturities[0])} to ${maturity(s.maturities.at(-1))}`], ['Calibration', report.settings.rolling ? `${report.settings.windowWeeks}-week windows` : 'Full sample', fitType]]) +
+      `<div class="chart-row"><div>${plot('Average yield curve', 'Annual yield · %', lineChart(x, series, { label: 'Observed average curve compared with all three fitted models' }), 'The same observed curve is used for every model.')}</div><div><div class="section-head"><div><h2>How close is the fit?</h2><p>A smaller RMSE means a closer fit to observed yields</p></div></div>${comparisonTable()}<p class="table-explainer">1 basis point (bp) = 0.01 percentage point. These errors describe the historical fit. Chapter 07 tests forecasts on later dates.</p></div></div>` +
+      `<p class="takeaway"><strong>What we find:</strong> ${esc(best.name)} gives the lowest pricing RMSE under these settings. ${report.models[2].yieldRMSE > report.models[1].yieldRMSE ? 'Adding PC2 increases the pricing error in this sample.' : 'The forecast test shows how well each model predicts later yields.'}</p>` +
       `<details><summary>What stays the same, and what changes?</summary><div class="detail-body"><p>All three models use identical source days, maturities and yield targets. Vasicek uses only the short rate. The two-state VAR adds PC1; the three-state VAR adds PC2. Each model first estimates its own historical dynamics, then fits its selected risk prices.</p><p>The main PCA uses ${esc(report.pca.frequency.toLowerCase())} yield changes. The VAR separately uses PCA of weekly yield levels. With <strong>${esc(report.settings.riskSelection)}</strong>, ${report.settings.riskSelection === 'Level shock only' ? 'each VAR estimates PC1’s shock price and fixes the remaining prices at zero.' : 'every model estimates the prices of all its shocks.'}</p></div></details>`;
   }
   function pcaView() {
@@ -217,13 +189,17 @@
     const c = colors(), m = report.models[modelIndex], s = report.sample, tau = s.maturities;
     const observed = tau.map((_, j) => mean(column(s.yields, j)) * 100);
     const series = [{ label: 'Observed curve', color: c.blue, values: observed }, { label: 'Model curve', color: c.amber, values: m.averageYield.map(v => v * 100) }];
-    return chapter('05', 'Let the curve help predict rates.', 'A VAR lets the short rate and PCA factors predict one another. First estimate their dynamics; then hold those estimates fixed while fitting the prices of risk.') +
+    const [level, slope] = report.models.slice(1);
+    const comparison = [level, slope].every(item => Number.isFinite(item.allShocksRMSE))
+      ? `<p>When we estimate every constant risk price, the error for the short rate and PC1 goes from ${bp(level.yieldRMSE)} to ${bp(level.allShocksRMSE)}. With PC2 added, it goes from ${bp(slope.yieldRMSE)} to ${bp(slope.allShocksRMSE)}. ${slope.yieldRMSE > level.yieldRMSE && slope.allShocksRMSE > level.allShocksRMSE ? 'The model with PC2 still fits worse, so pricing only the level shock cannot explain the gap.' : ''}</p>` : '';
+    return chapter('05', 'Does adding a factor improve the fit?', 'We first estimate how the short rate and the factors move together each week. We then keep those estimates fixed and fit the prices of risk to bond yields.') +
       `<div class="controls-inline"><label>Model ${modelChoices()}</label><label>History maturity ${maturityChoices()}</label></div>` +
       `<div class="formula"><math display="block"><msub><mi mathvariant="bold">X</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><mi mathvariant="bold">A</mi><mo>+</mo><mi mathvariant="bold">B</mi><msub><mi mathvariant="bold">X</mi><mi>t</mi></msub><mo>+</mo><msub><mi mathvariant="bold">u</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub></math></div>` +
       `<div class="equation-key"><span>X contains ${esc(m.stateNames.map(name => name === 'ShortRate' ? 'the short rate' : name).join(', '))}</span><span>A: intercepts</span><span>B: persistence and links</span><span>Ω: shock covariance</span></div>` +
-      stats([['States', `${m.stateNames.length}`, m.stateNames.map(name => name === 'ShortRate' ? 'r' : name).join(' + ')], ['Largest root magnitude', num(m.spectralRadius, 5), m.spectralRadius < 1 ? 'Below one: stable applied dynamics' : 'At or above one: unstable dynamics'], ['Yield RMSE', bp(m.yieldRMSE), 'Historical fit across the same maturities'], ['Risk-price model', esc(m.stateDependent ? 'State dependent' : 'Constant'), esc(report.settings.riskSelection)]]) +
+      stats([['States', `${m.stateNames.length}`, m.stateNames.map(name => name === 'ShortRate' ? 'r' : name).join(' + ')], ['Largest root magnitude', num(m.spectralRadius, 5), m.spectralRadius < 1 ? 'Below one: stable applied dynamics' : 'At or above one: unstable dynamics'], ['Yield RMSE', bp(m.yieldRMSE), 'Historical fit across the same maturities'], ['Risk-price model', m.stateDependent ? 'State dependent' : 'Constant', modelIndex === 0 ? 'Short-rate shock' : esc(report.settings.riskSelection)]]) +
       `<div class="chart-row equal">${plot('Average observed and model curves', 'Annual yield · %', lineChart(tau, series))}${plot(`${maturity(tau[maturityIndex])} yield through time`, 'Annual yield · %', lineChart(s.dates, [{ label: 'Observed yield', color: c.blue, values: column(s.yields, maturityIndex).map(v => v * 100) }, { label: 'Model yield', color: c.amber, values: column(m.modelYields, maturityIndex).map(v => v * 100) }], { label: 'Observed and fitted yield history at the selected maturity' }))}</div>` +
-      `<p class="takeaway"><strong>What the extra states do:</strong> PC1 describes the overall level of the curve; PC2 adds its slope. ${m.capped ? 'At least one transition root was adjusted by the selected stability cap.' : 'The stability cap did not change this fitted transition matrix.'} The estimated risk prices then adjust bond prices for the selected shocks. Constant risk prices change bond intercepts; state-dependent prices can also change bond loadings. More states do not automatically improve the two-step pricing fit.</p>` +
+      `<p class="takeaway"><strong>PC1 tracks the level of the curve.</strong> Adding PC2 brings in the slope and changes the weekly dynamics we estimate. The pricing error ${slope.yieldRMSE > level.yieldRMSE ? 'rises' : slope.yieldRMSE < level.yieldRMSE ? 'falls' : 'stays the same'} from ${bp(level.yieldRMSE)} to ${bp(slope.yieldRMSE)}.</p>` +
+      `<details><summary>How do the risk prices affect the fit?</summary><div class="detail-body">${comparison}<p>At each maturity, a constant price of risk shifts the bond intercept a<sub>n</sub>. The first step determines the weights b<sub>n</sub> on the rate and factors. State-dependent risk prices can also change those weights.</p><p>${m.capped ? 'The stability cap adjusted at least one root for the selected model.' : 'The stability cap left the selected model unchanged.'}</p></div></details>` +
       `<details><summary>Estimated coefficients and prices of risk</summary><div class="detail-body"><p>VAR(1) means one lag. It does not mean one factor. The shock order is short rate, PC1, PC2. With a lower-triangular Cholesky factor, later shocks represent variation left after the earlier shocks.</p>${coefficientTables(m)}<p>${m.stateDependent ? 'Capital Λ is diagonal and its selected slopes are estimated. The market prices of risk can therefore depend on today’s states.' : 'Capital Λ is zero in this baseline; risk prices do not depend on today’s states.'} ${report.settings.rolling ? `The ${report.settings.windowWeeks}-week windows refit the intercept λ⁰ while PCA, physical dynamics and Λ stay fixed.` : 'Pricing parameters are fitted over the whole sample.'} Lambda prices a standard-normal shock; it is not an interest-rate percentage.</p></div></details>` +
       riskPriceDetails(m) + forwardSection(m) +
       `<details><summary>How the models compare on the same observations</summary>${comparisonTable()}</details>` +
@@ -242,7 +218,7 @@
     return componentDateIndex < 0 ? mean(column(matrix, j)) : matrix[componentDateIndex][j];
   }
   function riskPriceDetails(m) {
-    if (!m.statePrices) return '<p>This saved run uses constant risk prices. Estimate a new run for the full handout controls.</p>';
+    if (m.statePrices == null) return '<p>This saved run uses constant risk prices. Estimate a new run for the full handout controls.</p>';
     const names = m.stateNames.map(n => n === 'ShortRate' ? 'r' : n), K = names.length;
     const L = K === 1 ? [[Number(m.statePrices)]] : m.statePrices;
     const rows = names.map((name, j) => `<tr><td>${esc(name)} shock</td><td>${num(vector(m.lambda0)[j], 6)}</td><td>${num(L[j][j], 4)}</td><td>${vector(m.free)[j] ? 'Estimated' : 'Fixed'}</td><td>${vector(m.stateFree)[j] ? 'Estimated' : 'Fixed'}</td></tr>`).join('');
@@ -282,22 +258,6 @@
   function premiumAttribution(model, tau) {
     const components = model.stateNames.length === 1 ? vector(model.averagePremiumByShockBP).map(value => [value]) : model.averagePremiumByShockBP;
     return `<div class="table-wrap"><table><thead><tr><th>Maturity</th>${model.stateNames.map((name, k) => `<th>λ${k + 1} · ${esc(name === 'ShortRate' ? 'short-rate shock' : name)} · bp</th>`).join('')}<th>Total · bp</th></tr></thead><tbody>${tau.map((t, j) => `<tr><td>${maturity(t)}</td>${components[j].map(value => `<td>${num(value, 1)}</td>`).join('')}<td>${num(model.averagePremiumBP[j], 1)}</td></tr>`).join('')}</tbody></table></div>`;
-  }
-  function eventsView() {
-    const events = report.events || [];
-    const c = colors(), selected = events.find(e => e.key === eventKey && e.windowMonths === eventMonths);
-    const choices = events.filter(e => e.windowMonths === 0);
-    let body = chapter('09', 'Put the factors in context.', 'Compare a historical window’s before and after curves, using the same PCA weights as the main PCA view.');
-    body += `<div class="controls-inline"><label>Event<select id="event-choice" aria-label="Event">${choices.map(e => `<option value="${esc(e.key)}"${e.key === eventKey ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select></label><label>After the event<select id="event-window" aria-label="After the event">${[0, 1, 3, 6].map(m => `<option value="${m}"${m === eventMonths ? ' selected' : ''}>${m ? `+${m} month${m > 1 ? 's' : ''}` : 'To its end'}</option>`).join('')}</select></label></div>`;
-    if (!selected || !selected.available) return body + `<p class="empty-state">${esc(selected?.message || 'This saved run has no event results.')} Choose a sample covering the event and a preceding business day.</p>`;
-    const e = selected.result, names = ['PC1 · level', 'PC2 · slope', 'PC3 · curvature'];
-    const combined = e.contributionBP.map((row, j) => row.concat(e.otherBP[j]));
-    body += `<p class="event-note">${esc(selected.note)} <a href="${esc(selected.sourceURL)}" target="_blank" rel="noreferrer">Fed statement ↗</a></p>` +
-      `<div class="chart-row equal">${plot('Curve before and after the window', 'Annual yield · %', lineChart(e.maturities, [{ label: `${dateText(e.beforeDate)} · before`, color: c.blue, values: e.before }, { label: `${dateText(e.afterDate)} · after`, color: c.amber, values: e.after }]))}${plot('Where the curve move came from in PCA terms', 'Yield change · bp', contributionsChart(e.maturities, combined, e.changeBP))}</div>` +
-      `<div class="explain-grid">${names.map((name, j) => `<div><div class="factor-title"><i class="factor-dot" style="--series:${[c.blue, c.sage, c.plum][j]}"></i>${name}</div><div class="stat-value">${num(e.factorChangeBP[j], 1)} bp</div><p>Change in this component’s score. The yield contribution at each maturity also depends on its PCA weight.</p></div>`).join('')}</div>` +
-      `<p class="takeaway"><strong>What this shows:</strong> ${e.changeBP.every(v => v < 0) ? 'Yields fell across all the displayed maturities.' : e.changeBP.every(v => v > 0) ? 'Yields rose across all the displayed maturities.' : 'The movement differed across maturities.'} The stacked contributions plus the remaining components reconstruct the observed curve move. This is a description of the window, not an estimate of the event’s causal effect.</p>` +
-      `<details><summary>Factor paths and the calculation</summary><div class="detail-body"><p>Change in factor score = curve change × PCA weight. Contribution to a maturity = factor-score change × that maturity’s weight. We do not re-estimate the PCA when switching events.</p></div>${plot('The factors around the selected window', 'Change from the before curve · bp', lineChart(e.pathDates, names.map((label, j) => ({ label, color: [c.blue, c.sage, c.plum][j], values: column(e.factorPathBP, j) }))))}</details>`;
-    return body;
   }
   function spreadSection(c, p) {
     const sp = p.spreads;
@@ -388,10 +348,10 @@
   }
   function renderMain(focus = false) {
     const expanded = focus ? [] : [...$('main').querySelectorAll('details[open]')].map(item => item.querySelector('summary')?.textContent);
-    const views = { overview, pca: pcaView, vasicek: vasicekView, theory: theoryView, factors: factorsView, premium: premiumView, forecast: forecastView, facts: factsView, events: eventsView };
+    const views = { overview, pca: pcaView, vasicek: vasicekView, theory: theoryView, factors: factorsView, premium: premiumView, forecast: forecastView, facts: factsView };
     const index = topics.findIndex(t => t[0] === activeTopic), next = topics[index + 1];
-    $('main').innerHTML = views[activeTopic]() + `<div class="next-row"><p>${activeTopic === 'events' ? 'Return to the question with the results in mind.' : 'Each step builds on the previous one.'}</p><button class="next-button" data-topic="${next ? next[0] : 'overview'}" type="button">${next ? `${esc(next[1])} →` : 'Back to the question ↗'}</button></div>`;
-    $('navigation').innerHTML = topics.map(([id, label], i) => `${id === 'forecast' ? '<div class="nav-group-label">More checks · optional</div>' : ''}<button type="button" class="nav-item${activeTopic === id ? ' active' : ''}" data-topic="${id}"${activeTopic === id ? ' aria-current="step"' : ''}><span class="nav-num">0${i + 1}</span>${label}</button>`).join('');
+    $('main').innerHTML = views[activeTopic]() + `<div class="next-row"><p>${next ? 'Next topic' : 'Review the results'}</p><button class="next-button" data-topic="${next ? next[0] : 'overview'}" type="button">${next ? `${esc(next[1])} →` : 'Back to the question ↗'}</button></div>`;
+    $('navigation').innerHTML = topics.map(([id, label], i) => `${id === 'forecast' ? '<div class="nav-group-label">Model evaluation</div>' : ''}<button type="button" class="nav-item${activeTopic === id ? ' active' : ''}" data-topic="${id}"${activeTopic === id ? ' aria-current="step"' : ''}><span class="nav-num">0${i + 1}</span>${label}</button>`).join('');
     for (const detail of $('main').querySelectorAll('details')) detail.open = expanded.includes(detail.querySelector('summary')?.textContent);
     const paired = $('paired-view'); if (!paired.hidden) paired.href = paired.href.split('#')[0] + '#' + activeTopic;
     if (activeTopic === 'theory') drawTheory();
@@ -452,8 +412,6 @@
     else if (['maturity-choice', 'component-maturity'].includes(event.target.id)) maturityIndex = Number(event.target.value);
     else if (event.target.id === 'forecast-case') forecastCase = event.target.value;
     else if (event.target.id === 'component-date') componentDateIndex = Number(event.target.value);
-    else if (event.target.id === 'event-choice') eventKey = event.target.value;
-    else if (event.target.id === 'event-window') eventMonths = Number(event.target.value);
     else return;
     renderMain();
   });
