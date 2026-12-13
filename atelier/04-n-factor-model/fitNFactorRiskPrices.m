@@ -1,4 +1,16 @@
 function fit = fitNFactorRiskPrices(A,B,Omega,states,maturities,yields,Delta,freeMask,fixedValues,options)
+% Fit constant shock prices or the handout's diagonal state-dependent prices.
+if nargin<9, fixedValues=zeros(numel(A),1); end
+if nargin<10, options=struct(); end
+if isfield(options,'StateDependent') && options.StateDependent
+    fit=fitNFactorStateRiskPrices(A,B,Omega,states,maturities,yields,Delta,freeMask,fixedValues,options);
+else
+    fit=fitConstantRiskPrices(A,B,Omega,states,maturities,yields,Delta,freeMask,fixedValues,options);
+end
+fit=completeNFactorPricing(A,B,states,fit);
+end
+
+function fit = fitConstantRiskPrices(A,B,Omega,states,maturities,yields,Delta,freeMask,fixedValues,options)
 % Fit checked risk prices, holding the other coefficients at supplied values.
 K=numel(A); validateattributes(states,{'numeric'},{'2d','real','finite','nonempty'});
 assert(size(states,2)==K,'The state columns must match the VAR coefficients.');

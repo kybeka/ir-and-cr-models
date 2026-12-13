@@ -36,10 +36,16 @@ writetable(summary,fullfile(folder,'fit_summary.csv'));
 if isfield(model,'PricingSelection')
     writetable(model.PricingSelection,fullfile(folder,'risk_price_selection.csv'));
 end
+if isfield(model,'StatePriceSelection')
+    writetable(model.StatePriceSelection,fullfile(folder,'state_price_selection.csv'));
+    writetable(table(string(model.PricingRiskPriceModel),'VariableNames',{'RiskPriceModel'}),fullfile(folder,'risk_price_model.csv'));
+end
 if isfield(model,'Pricing') && ~isempty(model.Pricing)
     pricing=model.Pricing; risk=pricing.Selection; risk.Value=pricing.MeanLambda;
     risk.LatestValue=pricing.LatestLambda; risk.FullSampleReference=pricing.FullSampleLambda;
     writetable(risk,fullfile(folder,'risk_prices.csv'));
+    writematrix(pricing.StatePriceMatrix,fullfile(folder,'state_price_matrix.csv'));
+    if isfield(pricing,'StateSelection'), writetable(pricing.StateSelection,fullfile(folder,'state_price_selection.csv')); end
     lambdaHistory=[table(pricing.Dates,'VariableNames',{'Period'}),array2table(pricing.AppliedLambda, ...
         'VariableNames',cellstr(compose('Lambda%d',1:numel(pricing.Lambda))))];
     writetable(lambdaHistory,fullfile(folder,'risk_prices_over_time.csv'));
@@ -53,6 +59,18 @@ if isfield(model,'Pricing') && ~isempty(model.Pricing)
         [pricing.ObservedYields,pricing.ModelYields,pricing.ExactRateYields, ...
         1e4*pricing.TermPremium,1e4*pricing.ObservedModelGap],'VariableNames',yieldNames)];
     writetable(curves,fullfile(folder,'pricing_yields.csv'));
+    forwards=[table(pricing.Dates,'VariableNames',{'Period'}),array2table(pricing.ForwardRates, ...
+        'VariableNames',matlab.lang.makeValidName(strcat('Forward_',suffixes)))];
+    writetable(forwards,fullfile(folder,'one_step_forward_rates.csv'));
+    decomposition=table(repelem(pricing.Dates,numel(pricing.Maturities)), ...
+        repmat(pricing.Maturities',numel(pricing.Dates),1), ...
+        repmat(pricing.RateConstant',numel(pricing.Dates),1),reshape(pricing.PremiumConstant',[],1), ...
+        'VariableNames',{'Period','Years','RateConstant_decimal','PremiumConstant_decimal'});
+    for state=1:numel(names)
+        values=pricing.RateByState(:,:,state); decomposition.("RateState"+state+"_decimal")=reshape(values',[],1);
+        values=pricing.PremiumByState(:,:,state); decomposition.("PremiumState"+state+"_decimal")=reshape(values',[],1);
+    end
+    writetable(decomposition,fullfile(folder,'factor_decomposition.csv'));
     pricingSummary=table(pricing.YieldRMSE,sum(pricing.FreeMask),pricing.DesignCondition, ...
         pricing.Specification,pricing.ShockConvention,'VariableNames', ...
         {'YieldRMSE_bp','FreeLambdas','DesignCondition','Specification','ShockConvention'});

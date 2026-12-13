@@ -77,10 +77,21 @@ pricingUI=NFactorPricingPanel(pricing,@pricingChanged,@saveResults);
 [premiumLayout,premiumDetail]=stage(premium,'3. Separate the rate component and term premium', ...
     {'$TP_t(n)=y_t^{\mathrm{model}}(n)-q_t(n)$';'$q_t(n)=-\frac{\alpha_n+\beta_n^{\top}X_t}{n\Delta}$'}, ...
     'Fit risk prices first. The rate component uses the same states and covariance with all risk prices set to zero.');
-premiumBottom=uigridlayout(premiumLayout,[1 2]); premiumBottom.Layout.Row=4; premiumBottom.ColumnWidth={'1x',510};
+premiumViews=uitabgroup(premiumLayout); premiumViews.Layout.Row=4;
+splitTab=uitab(premiumViews,'Title','Yield split'); componentsTab=uitab(premiumViews,'Title','By factor · handout 3.3');
+premiumBottom=uigridlayout(splitTab,[1 2]); premiumBottom.ColumnWidth={'1x',510};
 premiumAxes=uiaxes(premiumBottom);
 premiumTable=uitable(premiumBottom,'ColumnName',{'Years','Model (%)','Rate (% / year)','Premium (bp)','Fit gap (bp)'}, ...
     'ColumnWidth',{60,95,110,100,100},'ColumnEditable',false,'RowName',{});
+componentLayout=uigridlayout(componentsTab,[4 1]); componentLayout.RowHeight={34,70,170,'1x'};
+componentControls=uigridlayout(componentLayout,[1 2]); componentControls.Padding=[0 0 0 0];
+componentDate=uidropdown(componentControls,'Items',{'Fit pricing first'},'ValueChangedFcn',@drawFactorBreakdown);
+componentMaturity=uidropdown(componentControls,'Items',{'Fit pricing first'},'ValueChangedFcn',@drawFactorBreakdown);
+componentNote=uilabel(componentLayout,'WordWrap','on','Text', ...
+    'q = constant + sum of state contributions. TP = constant + sum of state contributions. Choose a date or sample average. All table values are annual basis points.');
+componentTable=uitable(componentLayout,'ColumnName',{'Component','Rate (bp)','Premium (bp)','Combined (bp)'}, ...
+    'ColumnWidth',{160,135,135,135},'ColumnEditable',false,'RowName',{});
+componentAxes=uiaxes(componentLayout);
 layout=uigridlayout(volatility,[1 2]); layout.ColumnWidth={420,'1x'}; layout.ColumnSpacing=20;
 volLeft=uigridlayout(layout,[5 1]); volLeft.RowHeight={28,64,136,64,'1x'}; volLeft.Padding=[0 0 0 0];
 uilabel(volLeft,'Text','4. Volatility across maturities','FontSize',18,'Tag','vasicek-heading');
@@ -111,6 +122,8 @@ ui=struct('ModelHost',parent,'Tabs',tabs,'EstimationTab',estimation,'PricingTab'
     'FitAxes',fitAx,'ResidualAxes',residualAx,'RootAxes',rootAx,'LoadingsAxes',loadAx,'ScoreAxes',scoreAx, ...
     'SourceDatesTable',dateTable,'VTable',vTable,'DTable',dTable, ...
     'Pricing',pricingUI,'PremiumAxes',premiumAxes,'PremiumTable',premiumTable,'PremiumDetail',premiumDetail, ...
+    'PremiumViews',premiumViews,'PremiumComponentsTab',componentsTab,'PremiumComponentsTable',componentTable, ...
+    'PremiumDate',componentDate,'PremiumMaturity',componentMaturity,'PremiumComponentsAxes',componentAxes, ...
     'VolatilityAxes',ax,'VolatilityTable',values,'VolatilityDetail',detail, ...
     'UpdateVolatility',@updateVolatility,'ClearVolatility',@clearVolatility, ...
     'CapEigenvalues',capCheck,'TransitionDetail',transitionDetail,'TransitionTable',transitionTable, ...
@@ -290,6 +303,8 @@ clearTransition;
         clearPremium; clearVolatility;
         if isempty(model), return; end
         model.Pricing=result; model.PricingSelection=pricingUI.Selection(); parent.UserData=model;
+        model.PricingRiskPriceModel=pricingUI.RiskPriceModel.Value;
+        model.StatePriceSelection=pricingUI.StateSelection(); parent.UserData=model;
         if isempty(result)
             status.Text='N-Factor | Risk-price settings changed. Refit pricing; VAR estimates are unchanged.';
             return;
@@ -302,6 +317,10 @@ clearTransition;
             premiumDetail.Text=sprintf(['Rolling %d-step calibration: each window has a locally constant lambda vector. ', ...
                 'The premium changes as that fitted vector changes. This is a historical decomposition, not a forecast of future lambdas.'],result.WindowWeeks);
         end
+        if result.StateDependent
+            premiumDetail.Text=['Both lambda0 and capital Lambda are set to zero for the physical rate component. ', ...
+                'The premium can change with today''s states. By factor shows the exact contributions in handout section 3.3.'];
+        end
         cla(premiumAxes); plot(premiumAxes,result.Maturities,100*mean(result.ModelYields,1),'o-','Color',theme.Model,'LineWidth',1.7);
         hold(premiumAxes,'on'); plot(premiumAxes,result.Maturities,100*mean(result.ExactRateYields,1),'s--','Color',theme.Reference,'LineWidth',1.7);
         hold(premiumAxes,'off'); grid(premiumAxes,'on'); title(premiumAxes,'Average yield and exact rate component');
@@ -309,12 +328,40 @@ clearTransition;
         legend(premiumAxes,'Model yield','Rate component (lambda = 0)','Location','best');
         premiumTable.Data=[result.Maturities',100*mean(result.ModelYields,1)',100*mean(result.ExactRateYields,1)', ...
             1e4*mean(result.TermPremium,1)',1e4*mean(result.ObservedModelGap,1)'];
+        componentDate.ItemsData=[]; componentDate.Items=[{'Sample average'},cellstr(string(result.Dates,'dd-MMM-yyyy'))'];
+        componentDate.ItemsData=0:numel(result.Dates); componentDate.Value=0;
+        componentMaturity.ItemsData=[]; componentMaturity.Items=cellstr(compose('%g-year maturity',result.Maturities));
+        componentMaturity.ItemsData=1:numel(result.Maturities); componentMaturity.Value=numel(result.Maturities);
+        drawFactorBreakdown([],[]);
         updateVolatility(result.BondB,result.Omega,result.Maturities,result.Delta);
         status.Text=sprintf('N-Factor | Free lambdas: %d | yield RMSE %.3f bp',sum(result.FreeMask),result.YieldRMSE);
     end
 
+    function drawFactorBreakdown(~,~)
+        f=premium.UserData; if isempty(f), return; end
+        j=componentMaturity.Value; T=numel(f.Dates); K=numel(f.StateNames);
+        rates=reshape(f.RateByState(:,j,:),T,K); premiums=reshape(f.PremiumByState(:,j,:),T,K);
+        if componentDate.Value==0
+            rate=[f.RateConstant(j),mean(rates,1)]; term=[mean(f.PremiumConstant(:,j)),mean(premiums,1)];
+        else
+            row=componentDate.Value; rate=[f.RateConstant(j),rates(row,:)]; term=[f.PremiumConstant(row,j),premiums(row,:)];
+        end
+        labels=[{'Constant'},f.StateNames]; rate=rate*1e4; term=term*1e4;
+        componentValues=[rate(:),term(:),rate(:)+term(:)]; componentValues=[componentValues;sum(componentValues,1)];
+        componentTable.Data=[[labels,{'Total'}]',num2cell(componentValues)];
+        cla(componentAxes); bar(componentAxes,[rate(:),term(:)],'grouped');
+        componentAxes.XTick=1:numel(labels); componentAxes.XTickLabel=labels;
+        ylabel(componentAxes,'Annual contribution (bp)'); grid(componentAxes,'on');
+        legend(componentAxes,'Rate component','Term premium','Location','best');
+        title(componentAxes,sprintf('%g-year yield: rate %.2f%% + premium %.2f%%',f.Maturities(j),sum(rate)/100,sum(term)/100));
+        componentNote.Text=['Handout 3.3: Cq,0 = -alpha/tau; Cq,i = -beta_i X_i/tau. ', ...
+            'C0 = (alpha-a)/tau; Ci = (beta_i-b_i) X_i/tau. ', ...
+            'This is a state breakdown, separate from attribution by priced shocks.'];
+    end
+
     function clearPremium
-        premium.UserData=[]; premiumTable.Data={}; cla(premiumAxes); legend(premiumAxes,'off');
+        premium.UserData=[]; premiumTable.Data={}; componentTable.Data={}; cla(componentAxes); legend(componentAxes,'off');
+        cla(premiumAxes); legend(premiumAxes,'off');
         title(premiumAxes,'Fit risk prices to show the decomposition');
         premiumDetail.Text='Fit risk prices first. The rate component uses the same states and covariance with all risk prices set to zero.';
     end

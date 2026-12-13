@@ -83,6 +83,7 @@ if model.PricingComplete
         'VariableNames',{'Week','Years','ReferenceYield_decimal','ModelYield_decimal', ...
         'ReferencePrice','ModelPrice','Error_bp','AppliedLambda'});
     points.PricingWeight=model.AppliedPricingWeights(:);
+    if isfield(model,'ForwardRates'), points.OneStepForward_decimal=model.ForwardRates(:); end
     writetable(points,fullfile(staging,'pricing_points.csv'));
     writetable(table(model.Maturities(:),model.FullSampleMaturityWeights(:), ...
         'VariableNames',{'Years','FullSampleWeight'}),fullfile(staging,'pricing_maturity_weights.csv'));
