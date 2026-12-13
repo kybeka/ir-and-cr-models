@@ -106,8 +106,8 @@ clearEstimation;
         parameterTable.RowName=labels; values=repmat({'Not fitted'},K,1); free=false(K,1);
         step='step'; if ~isempty(estimate), step=riskStep(estimate.Data.Delta); end
         if stateDependent
-            parameterTable.ColumnName={'lambda0','Mean lambda_t','State slope','Estimate intercept','Estimate slope'};
-            parameterTable.ColumnWidth={85,105,85,110,110};
+            parameterTable.ColumnName={'lambda0','Mean lambda_t','State slope'};
+            parameterTable.ColumnWidth={100,115,100};
         else
             parameterTable.ColumnName={['Value / ',step],'Estimated'};
             parameterTable.ColumnWidth={125,90};
@@ -117,7 +117,7 @@ clearEstimation;
             if ~free(j), values{j}=fixedInputs{j}.Value; end
         end
         if isempty(parent.UserData)
-            if stateDependent, parameterTable.Data=[values,values,repmat({'Not fitted'},K,1),num2cell(free),slopeValues(:,2)];
+            if stateDependent, parameterTable.Data=[values,values,repmat({'Not fitted'},K,1)];
             else, parameterTable.Data=[values,num2cell(free)]; end
         end
         fitButton.Enable='off'; saveButton.Enable='off';
@@ -204,7 +204,7 @@ clearEstimation;
             parent.UserData=candidate;
             if options.StateDependent
                 parameterTable.Data=[num2cell(candidate.Lambda0),num2cell(candidate.MeanLambda), ...
-                    num2cell(diag(candidate.StatePriceMatrix)),num2cell(candidate.FreeMask),num2cell(candidate.StateFreeMask)];
+                    num2cell(diag(candidate.StatePriceMatrix))];
             else
                 parameterTable.Data=[num2cell(candidate.MeanLambda),num2cell(candidate.FreeMask)];
             end
@@ -222,6 +222,8 @@ clearEstimation;
             profileChoice.ItemsData=[];
             if candidate.RollingLambda
                 profileChoice.Items={'Rolling lambdas'}; profileChoice.ItemsData=1; profileChoice.Value=1; profileChoice.Enable='off';
+            elseif candidate.StateDependent && isempty(candidate.ProfileIndices)
+                profileChoice.Items={'State-dependent market prices'}; profileChoice.ItemsData=1; profileChoice.Value=1; profileChoice.Enable='off';
             elseif isempty(candidate.ProfileIndices)
                 profileChoice.Items={'No intercept profile'}; profileChoice.ItemsData=1; profileChoice.Value=1; profileChoice.Enable='off';
             else
@@ -237,10 +239,11 @@ clearEstimation;
 
     function drawCurve(~,~)
         f=parent.UserData; if isempty(f), return; end
-        cla(curveAx);
+        cla(curveAx); legend(curveAx,'off');
         if strcmp(curveChoice.Value,'One-step forward rates')
             plot(curveAx,f.Maturities,100*mean(f.ForwardRates,1),'o-','Color',theme.Reference,'LineWidth',1.6);
             title(curveAx,'One-step forwards ending at each maturity');
+            legend(curveAx,'Model forward','Location','best');
         else
             plot(curveAx,f.Maturities,100*mean(f.ObservedYields,1),'o-','Color',theme.Observed,'LineWidth',1.6);
             hold(curveAx,'on'); plot(curveAx,f.Maturities,100*mean(f.ModelYields,1),'s-','Color',theme.Model,'LineWidth',1.6); hold(curveAx,'off');
@@ -261,14 +264,20 @@ clearEstimation;
     function drawProfile(~,~)
         f=parent.UserData; if isempty(f), return; end
         cla(profileAx);
-        if f.RollingLambda
-            columns=find(f.FreeMask); colors=lines(max(1,numel(columns))); hold(profileAx,'on');
+        if f.RollingLambda || (f.StateDependent && isempty(f.ProfileIndices))
+            shown=f.FreeMask;
+            if f.StateDependent, shown=shown | f.StateFreeMask | any(f.StatePriceMatrix~=0,2); end
+            columns=find(shown); colors=lines(max(1,numel(columns))); hold(profileAx,'on');
             for j=1:numel(columns)
                 k=columns(j); plot(profileAx,f.Dates,f.AppliedLambda(:,k),'Color',colors(j,:),'LineWidth',1.4);
                 yline(profileAx,f.MeanLambda(k),'--','Color',colors(j,:),'HandleVisibility','off');
             end
             hold(profileAx,'off'); grid(profileAx,'on');
-            title(profileAx,sprintf('Rolling lambdas | %d-step windows; dashed means',f.WindowWeeks));
+            if f.StateDependent
+                title(profileAx,'State-dependent market prices; dashed means');
+            else
+                title(profileAx,sprintf('Rolling lambdas | %d-step windows; dashed means',f.WindowWeeks));
+            end
             ylabel(profileAx,'Risk price / step'); xlabel(profileAx,'Window end');
             if ~isempty(columns), legend(profileAx,cellstr(compose('lambda %d',columns)),'Location','best'); end
             return;

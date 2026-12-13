@@ -10,6 +10,9 @@ Y=-(bondA(pick)+X*c.B(:,pick))./tau;
 f=fitNFactorRiskPrices(A,B,Omega,X,tau,Y,D,true(2,1),zeros(2,1),struct('StateDependent',true));
 assert(f.YieldRMSE<1e-4 && max(abs(f.Lambda0-lambda))<1e-5);
 assert(max(abs(diag(f.StatePriceMatrix)-slopes))<1e-3);
+ignored=fitNFactorRiskPrices(A,B,Omega,X,tau,Y,D,true(2,1),zeros(2,1), ...
+    struct('StateDependent',true,'FixedStatePrices',[123;-70]));
+assert(norm(ignored.StatePriceMatrix-f.StatePriceMatrix)<1e-10,'A checked slope used the stored fixed coefficient.');
 assert(max(abs(f.AppliedLambda-lambda'-X*Lambda'),[],'all')<1e-5);
 assert(max(abs(sum(f.PremiumByShock,3)-f.TermPremium),[],'all')<1e-10);
 assert(max(abs(f.RateConstant+sum(f.RateByState,3)-f.ExactRateYields),[],'all')<1e-10);

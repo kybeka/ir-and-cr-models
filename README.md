@@ -8,6 +8,8 @@ Start with the [course dashboard](atelier/COURSE_DASHBOARD.md). Its guided prese
 
 For a presentation without MATLAB, open [presentation/index.html](presentation/index.html) in a browser. It includes the saved calculations, charts and fonts and works offline. The [presentation walkthrough](atelier/PRESENTATION.md) explains the sequence and results.
 
+The [handout version](presentation/state-dependent/index.html) adds diagonal state-dependent risk prices. The header links it to the original constant-price baseline. Both include forward rates, the exact individual-state decomposition, a past-only curve test and model diagnostics. See [the equation map](atelier/FACTOR_YIELDS.md) for coverage of `factor_yields.pdf`.
+
 The dashboard starts with the [shared-code comparison setup](atelier/CALCULATION_COMPARISON.md): daily FRED data, plain or anchored OLS, and matching weekly pricing calculations. The original GSW inputs remain selectable.
 
 ```matlab

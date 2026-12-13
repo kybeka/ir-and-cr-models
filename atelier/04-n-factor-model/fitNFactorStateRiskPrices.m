@@ -7,7 +7,7 @@ fit=fitNFactorRiskPrices(A,B,Omega,states,maturities,yields,Delta,freeMask,fixed
 K=numel(A); tau=fit.Maturities; n=round(tau/Delta); selected=fit.CalibrationMask;
 if ~isfield(options,'StateFreeMask'), options.StateFreeMask=freeMask; end
 if ~isfield(options,'FixedStatePrices'), options.FixedStatePrices=zeros(K,1); end
-if ~isfield(options,'InitialStatePrices'), options.InitialStatePrices=options.FixedStatePrices; end
+if ~isfield(options,'InitialStatePrices'), options.InitialStatePrices=zeros(K,1); end
 validateattributes(options.StateFreeMask,{'logical'},{'vector','numel',K});
 validateattributes(options.FixedStatePrices,{'numeric'},{'vector','numel',K,'real','finite'});
 validateattributes(options.InitialStatePrices,{'numeric'},{'vector','numel',K,'real','finite'});
@@ -59,7 +59,8 @@ fit.ObservedModelGap=-residual; fit.Exposure=best.Exposure;
 fit.FitTable.Observed_pct=100*mean(fit.ObservedYields,1)'; fit.FitTable.Model_pct=100*mean(fit.ModelYields,1)';
 fit.FitTable.RMSE_bp=1e4*sqrt(mean(residual.^2,1))'; fit.FitTable.Bias_bp=1e4*mean(residual,1)';
 fit.Loss=mean(residual(:,selected).^2,'all'); fit.YieldRMSE=1e4*sqrt(fit.Loss);
-fit.DesignCondition=cond(best.Design); fit.DesignRank=rank(best.Design);
+fit.DesignCondition=NaN; fit.DesignRank=rank(best.Design);
+if any(freeMask), fit.DesignCondition=cond(best.Design); end
 fit.ProfileIndices=[]; fit.ProfileGrids=[]; fit.ProfileRMSE=[];
 fit.RollingLambda=isfield(options,'RollingLambda') && options.RollingLambda;
 if isfield(options,'WindowWeeks'), fit.WindowWeeks=options.WindowWeeks; end

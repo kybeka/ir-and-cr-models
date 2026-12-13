@@ -4,7 +4,7 @@ saved=load(fullfile(folder,'comparison.mat'),'comparison');
 assert(isfield(saved,'comparison') && saved.comparison.Version==1,'This folder is not a supported saved comparison.');
 comparison=saved.comparison;
 report=jsondecode(fileread(fullfile(folder,'presentation-data.json')));
-assert(report.schemaVersion==1 && numel(report.models)==3,'The saved presentation is incomplete.');
+assert(ismember(report.schemaVersion,[1 2]) && numel(report.models)==3,'The saved presentation is incomplete.');
 assert(isequal(string(report.sample.dates),string(comparison.Dates,'yyyy-MM-dd')), ...
     'The saved report and calculations have different observation dates.');
 for k=1:3

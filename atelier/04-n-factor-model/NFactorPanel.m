@@ -77,21 +77,23 @@ pricingUI=NFactorPricingPanel(pricing,@pricingChanged,@saveResults);
 [premiumLayout,premiumDetail]=stage(premium,'3. Separate the rate component and term premium', ...
     {'$TP_t(n)=y_t^{\mathrm{model}}(n)-q_t(n)$';'$q_t(n)=-\frac{\alpha_n+\beta_n^{\top}X_t}{n\Delta}$'}, ...
     'Fit risk prices first. The rate component uses the same states and covariance with all risk prices set to zero.');
+premiumLayout.RowHeight={34,112,62,'1x'};
 premiumViews=uitabgroup(premiumLayout); premiumViews.Layout.Row=4;
 splitTab=uitab(premiumViews,'Title','Yield split'); componentsTab=uitab(premiumViews,'Title','By factor · handout 3.3');
 premiumBottom=uigridlayout(splitTab,[1 2]); premiumBottom.ColumnWidth={'1x',510};
 premiumAxes=uiaxes(premiumBottom);
 premiumTable=uitable(premiumBottom,'ColumnName',{'Years','Model (%)','Rate (% / year)','Premium (bp)','Fit gap (bp)'}, ...
     'ColumnWidth',{60,95,110,100,100},'ColumnEditable',false,'RowName',{});
-componentLayout=uigridlayout(componentsTab,[4 1]); componentLayout.RowHeight={34,70,170,'1x'};
+componentLayout=uigridlayout(componentsTab,[3 1]); componentLayout.RowHeight={34,52,'1x'};
 componentControls=uigridlayout(componentLayout,[1 2]); componentControls.Padding=[0 0 0 0];
 componentDate=uidropdown(componentControls,'Items',{'Fit pricing first'},'ValueChangedFcn',@drawFactorBreakdown);
 componentMaturity=uidropdown(componentControls,'Items',{'Fit pricing first'},'ValueChangedFcn',@drawFactorBreakdown);
 componentNote=uilabel(componentLayout,'WordWrap','on','Text', ...
     'q = constant + sum of state contributions. TP = constant + sum of state contributions. Choose a date or sample average. All table values are annual basis points.');
-componentTable=uitable(componentLayout,'ColumnName',{'Component','Rate (bp)','Premium (bp)','Combined (bp)'}, ...
-    'ColumnWidth',{160,135,135,135},'ColumnEditable',false,'RowName',{});
-componentAxes=uiaxes(componentLayout);
+componentResults=uigridlayout(componentLayout,[1 2]); componentResults.ColumnWidth={'1x','1.2x'}; componentResults.Padding=[0 0 0 0];
+componentTable=uitable(componentResults,'ColumnName',{'Component','Rate (bp)','Premium (bp)','Combined (bp)'}, ...
+    'ColumnWidth',{120,100,100,100},'ColumnEditable',false,'RowName',{});
+componentAxes=uiaxes(componentResults);
 layout=uigridlayout(volatility,[1 2]); layout.ColumnWidth={420,'1x'}; layout.ColumnSpacing=20;
 volLeft=uigridlayout(layout,[5 1]); volLeft.RowHeight={28,64,136,64,'1x'}; volLeft.Padding=[0 0 0 0];
 uilabel(volLeft,'Text','4. Volatility across maturities','FontSize',18,'Tag','vasicek-heading');

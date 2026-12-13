@@ -73,7 +73,7 @@ model=struct('Settings',settings,'Dates',dates,'Maturities',mats,'Labels',{label
     'Explained',core.Explained,'Cumulative',core.Cumulative,'Scores',core.Scores, ...
     'Reconstructed',core.Reconstructed,'RMSE_bp',core.RMSE_bp);
 if strcmp(settings.Source,'FRED daily')
-    model.LevelDates=levelDates; model.LevelMean=mean(fullLevels,1);
+    model.LevelDates=levelDates; model.LevelYields=fullLevels; model.LevelMean=mean(fullLevels,1);
     model.LevelScores=(fullLevels-model.LevelMean)*core.Loadings;
 end
 end

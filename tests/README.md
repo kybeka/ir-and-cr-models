@@ -169,3 +169,29 @@ The model's typical yield error (RMSE) was about 57 to 166 basis points, dependi
 They do not prove that the source data is correct or that the shared PCA results came from these scripts.
 
 The last GSW month is incomplete because the file ends on November 6, 2026. The scripts use the last available daily GSW value for each month; the FRED files already contain monthly values. Vasicek uses the 3-month bill rate as an estimate of the short-term rate.
+# Handout completion and teammate integration
+
+Run `checkNFactorHandout` for equations (9)-(12), the section 3.3 decomposition
+and one-step forwards. It recovers known risk-price intercepts and diagonal
+slopes, checks independently accumulated Gaussian bond prices and the normalized
+pricing kernel, tests fixed choices and rolling intercepts, and verifies that
+zero Lambda returns the original baseline. The calibration uses base MATLAB's
+`fminsearch`; no optimization toolbox is required.
+
+Run `checkCourseAnalysis` for the integrated forecast and empirical diagnostics.
+PCA, dynamics and risk prices are fitted on the first 80% only. Changing later
+observations must not change an earlier prediction or its trained coefficients.
+Checks also cover the scalar forecast formula, exact target dates, rolling
+intercepts frozen at the last known value, short samples, total weekly-change
+covariance and the PCA/spread interpretation.
+
+Run `checkNFactorHandoutDashboard` for the native state-price controls, physical
+estimation remaining unchanged, forward charts, date-specific component totals
+and saved/reopened state-dependent results. Existing pricing, presentation,
+event and workspace checks remain relevant. `checkPresentationWeb.js` verifies
+that the browser's component tables reconstruct MATLAB's saved yields and rate
+components, in addition to the continuous-time theory comparison.
+
+Older schema-1 presentation runs remain readable. New calculation views explain
+when a saved file predates their fields. New schema-2 exports include the
+handout calculation fields and past-only curve-test results.

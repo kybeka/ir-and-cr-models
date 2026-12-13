@@ -18,7 +18,7 @@ Use the top-right selector or **Full workspace** in the presentation sidebar for
 | PCA | Daily or monthly yield data, component loadings, explained variation, factor histories, and reconstruction errors. |
 | Vasicek | Estimation, Pricing, and Term premium, with Calculations and Saved runs after those three stages. |
 | Stochastic Volatility | Empty TODO section. |
-| N-Factor | PCA-based VAR estimation, selectable constant risk prices, yield fits, exact term premiums, volatility by maturity, and saved runs. |
+| N-Factor | PCA-based VAR estimation, constant or diagonal state-dependent risk prices, yield fits, forwards, individual-factor contributions, volatility by maturity, and saved runs. |
 
 ## PCA
 
@@ -40,7 +40,7 @@ PCA, Vasicek and N-Factor keep separate settings and results. The comparison PCA
 
 ## What remains
 
-The earlier interactive yield-curve animation remains a standalone script. Stochastic Volatility remains a TODO section in the full workspace. N-Factor currently uses constant risk prices; the state-dependent capital Lambda matrix from equation (10) is a later extension. Full-workspace topics keep independent settings; the presentation comparison explicitly uses a common sample.
+The earlier interactive yield-curve animation remains a standalone script. Stochastic Volatility remains a TODO section in the full workspace. N-Factor supports the diagonal state-dependent capital Lambda matrix in equation (10), alongside the original constant-price baseline. Full-workspace topics keep independent settings; the presentation comparison explicitly uses a common sample.
 
 ## N-Factor: estimate PCA and VAR
 
@@ -86,7 +86,9 @@ Press **Fit risk prices**. A ticked lambda is estimated. An unticked lambda uses
 
 If every box is unchecked, the model uses the entered coefficients without estimating any lambdas. Setting all of those values to zero gives the zero-risk-price comparison. When PC2 and PC3 are added, their checkboxes and fixed-value inputs appear too. Choices and fixed values follow the state names when the number of factors changes. These are Pricing controls; PCA and VAR estimation still provide the historical dynamics.
 
-This implements a **constant risk-price vector**, with capital Lambda set to zero in handout equation (10). Lambda 1 and lambda 2 here are components of that vector, not the constant and state-dependent parts of equation (10). Values price one standard-normal shock per model step; they are not interest-rate percentages.
+The **Constant risk prices** baseline sets capital Lambda to zero. Choose **State dependent (diagonal Lambda)** to use handout equation (10): `lambda_t = lambda0 + Lambda * X_t`. The original checkboxes select the intercepts lambda0. The additional table independently selects each diagonal slope, with a supplied fixed coefficient when unchecked. Lambda 1 and lambda 2 identify shocks, rather than the constant and state-dependent parts of the formula. Risk prices apply to one standard-normal shock per model step; they are not interest-rate percentages. States use annual decimals.
+
+With state dependence, the pricing transition is `B - Sigma * Lambda` and the pricing intercept is `A - Sigma * lambda0`. Physical estimation stays fixed. The diagonal slopes are calibrated numerically; conditional on those slopes, lambda0 has a direct least-squares solution. The solver keeps the best converged result from its starts and does not claim a global optimum. Pricing roots are reported without an extra eigenvalue cap. Rolling windows refit lambda0 while the diagonal Lambda stays at its full-sample fitted value; these are historical calibrations.
 
 The shock convention matters when fitting only some lambdas. We use a lower-triangular Cholesky factor Sigma with `Omega = Sigma * Sigma'`, in the displayed state order. In `[short rate, PC1]`, the first shock can affect both states; the second is the part of the PC1 shock left after accounting for the short-rate shock. The saved shock-loading matrix records this choice.
 
@@ -162,9 +164,13 @@ The data-fitting function `estimateVAR1` goes further: if B changes, it refits t
 
 ## N-Factor: four stages and volatility
 
-The nested tabs follow **Estimation → Pricing → Term premium → Volatility**. Estimation fits the PCA-based VAR. Pricing fits the checked constant risk prices. The last two tabs then use the fitted bond coefficients and covariance. They stay empty until pricing is fitted.
+The nested tabs follow **Estimation → Pricing → Term premium → Volatility**. Estimation fits the PCA-based VAR. Pricing fits the checked risk-price intercepts and, when selected, diagonal slopes. The last two tabs then use the fitted bond coefficients and covariance. They stay empty until pricing is fitted.
 
 **Term premium** compares the model yield with the exact rate component obtained by setting all lambdas to zero. That component includes the Gaussian variance term; it is not simply the average expected future rate. The table reports the observed-minus-model gap separately. With capital Lambda set to zero, the exact premium is constant over time at each maturity, although it can differ across maturities.
+
+**By factor · handout 3.3** shows the constant and each state's contribution to the rate component and premium. Choose a date or the sample average, then a maturity. The totals reconstruct the model yield. Setting both lambda0 and Lambda to zero produces the physical rate component. Nonzero Lambda allows the premium to vary with the states.
+
+In Pricing, switch the average-curve selector to **One-step forward rates**. Each point is the annual forward rate for the final model step ending at that maturity, calculated from adjacent model bond prices. The saved run includes `one_step_forward_rates.csv`, `factor_decomposition.csv`, the state-price matrix and the risk-price selections. See [the handout calculation map](FACTOR_YIELDS.md).
 
 For the Gaussian model in sections 3.1-3.2 of `factor_yields.pdf`, write the state shock covariance as Omega. The handout instead writes a loading matrix Sigma multiplying standard-normal shocks, so **Omega = Sigma * Sigma'**. For bond loading B_n and maturity tau = n * Delta:
 
