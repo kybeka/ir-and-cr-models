@@ -3,6 +3,8 @@
 Open `index.html` in a browser. It includes its saved data, charts, fonts and
 scripts; no server, internet connection, API key or MATLAB installation is needed.
 
+![The guided view inside MATLAB](preview.png)
+
 The theory controls, model/maturity choices and event windows are interactive.
 The empirical results use the saved sample. To estimate new settings, open the
 MATLAB course dashboard, change **Sample & method**, and export the updated view.

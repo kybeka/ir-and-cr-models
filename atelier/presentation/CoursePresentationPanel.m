@@ -87,7 +87,12 @@ ui=struct('HTML',html,'ModelHost',parent,'Apply',@run,'Save',@saveRun, ...
                 case 'save'
                     saveRun();
                 case 'openSaved'
-                    folder=uigetdir(fullfile(outputDir,'runs'),'Open a saved presentation run');
+                    savedRoot=fullfile(outputDir,'runs');
+                    if ~isfolder(savedRoot)
+                        publish('No presentation runs have been saved here yet. Use Save run first.',false);
+                        return;
+                    end
+                    folder=uigetdir(savedRoot,'Open a saved presentation run');
                     if ~isequal(folder,0), openRun(folder); else, publish('',false); end
                 case 'openHTML'
                     file=exportHTML(); web(file,'-browser'); publish('Opened the current results as a standalone browser report.',false);

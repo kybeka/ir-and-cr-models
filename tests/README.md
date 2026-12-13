@@ -19,6 +19,13 @@ simulated responses and does not use a real key or make a network request.
 The existing course and shared-code regression checks remain applicable in
 **Full workspace** mode.
 
+`node tests/checkPresentationWeb.js` checks the browser's adjustable theory
+formula against the MATLAB values embedded in the saved report. It needs Node
+but no installed JavaScript packages. Browser review covered navigation, formulas,
+model and maturity choices, theory controls, event windows, light/dark views and
+projector-size layouts. The automated browser file-picker check was interrupted
+by a tool failure; MATLAB saved-run reopening passed its integration check.
+
 ## Shared-code calculation comparison
 
 `checkReferenceCalculations` checks the supplied snapshot's scalar estimates, weekly PCA/VAR, covariance convention, lambda calibration, 10-week windows, maturity selection and stability caps against numerical targets from the shared code. It also checks that future pricing observations do not change an earlier rolling calibration with the physical estimates held fixed.

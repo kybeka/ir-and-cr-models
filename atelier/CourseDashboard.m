@@ -5,7 +5,9 @@ addpath(fullfile(root,'atelier','02-principal-component-analysis'),fullfile(root
     fullfile(root,'atelier','04-n-factor-model'),fullfile(root,'atelier','presentation'));
 if nargin<1, dataDir=fullfile(root,'data','raw'); end
 if nargin<2, outputDir=fullfile(root,'results','generated'); end
-fig=uifigure('Name','Interest Rate and Credit Risk Models','Position',[40 40 1500 980]);
+screen=get(groot,'ScreenSize');
+width=min(1500,max(960,screen(3)-80)); height=min(980,max(640,screen(4)-100));
+fig=uifigure('Name','Interest Rate and Credit Risk Models','Position',[screen(1)+40 screen(2)+40 width height]);
 layout=uigridlayout(fig,[2 1]); layout.RowHeight={44,'1x'}; layout.Padding=[16 12 16 12]; layout.Tag='vasicek-canvas';
 header=uigridlayout(layout,[1 2]); header.Padding=[4 0 4 0]; header.ColumnWidth={'1x',210};
 uilabel(header,'Text','Interest Rate & Credit Risk Models','FontSize',20,'FontWeight','bold','Tag','vasicek-heading');

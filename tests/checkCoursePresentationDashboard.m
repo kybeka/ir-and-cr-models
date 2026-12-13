@@ -7,9 +7,17 @@ ui=CourseDashboard(fullfile(root,'data','raw'),scratch); closeUI=onCleanup(@() d
 assert(strcmp(ui.ViewChoice.Value,'Presentation') && strcmp(ui.PresentationHost.Visible,'on'));
 assert(strcmp(ui.WorkspaceHost.Visible,'off') && ~isempty(ui.Presentation.HTML.HTMLSource));
 drawnow;
-assert(ui.PresentationHost.Position(3)>1200 && ui.PresentationHost.Position(4)>700, ...
+assert(ui.PresentationHost.Position(3)>.9*ui.Figure.Position(3) && ...
+    ui.PresentationHost.Position(4)>.75*ui.Figure.Position(4), ...
     'The presentation panel did not fill the course window.');
+initialPosition=ui.Figure.Position;
+ui.Figure.Position=[40 40 1280 720]; drawnow;
+assert(ui.PresentationHost.Position(3)>1200 && ui.PresentationHost.Position(4)>600, ...
+    'The presentation panel did not follow a projector-size window.');
+ui.Figure.Position=initialPosition; drawnow;
 report=ui.Presentation.Report(); assert(report.sample.pricingWeeks==1319 && numel(report.models)==3);
+h=ui.Presentation.HTML; h.Data=struct('action','openSaved'); feval(h.DataChangedFcn,h,[]);
+assert(contains(h.Data.notice,'No presentation runs'),'Opening an empty run collection should explain how to save first.');
 beforePCA=ui.PCATab.UserData; beforeVasicek=ui.VasicekTab.UserData;
 ui.Presentation.Apply(struct('RateEstimator','Anchored OLS','RiskSelection','All shocks','RollingLambda',true));
 after=ui.Presentation.Report();
@@ -40,6 +48,7 @@ assert(h.Data.error && isequaln(ui.Presentation.Report(),validBeforeBad),'A fail
 ui.Presentation.Apply(struct());
 if ~isempty(previewDir)
     if ~isfolder(previewDir), mkdir(previewDir); end
+    h.Data=struct('report',ui.Presentation.Report(),'notice','','error',false);
     drawnow; pause(2); exportapp(ui.Figure,fullfile(previewDir,'matlab-presentation.png'));
     ui.ShowWorkspace(); ui.Tabs.SelectedTab=ui.VasicekTab;
     drawnow; exportapp(ui.Figure,fullfile(previewDir,'matlab-workspace.png'));
