@@ -31,7 +31,7 @@ The original GSW and monthly FRED options keep the calculation in `YieldCurvePCA
 
 The [existing weekly dashboard guide](03-vasicek-model/DASHBOARD.md) still applies. Its controls now sit inside the Vasicek topic. The first three subtabs are **Estimation → Pricing → Term premium**. Worked **Calculations** and **Saved runs** remain available after them.
 
-Estimation contains **Sample fit** and **Rolling forecasts**. Rolling forecasts refits rbar, theta and sigma from past weeks, predicts the following week, and compares its errors with keeping the last rate unchanged. Training windows start at 10 weeks. These controls do not change the rate parameters used for pricing.
+Under **Estimation → Rolling estimates & forecasts**, follow r̄, θ and σ through time. **Rolling** uses the most recent weeks (260 by default, 10 minimum). **Expanding** keeps the first date and adds each new Friday. Both predict the following week and compare their errors with keeping the last rate unchanged. Pricing still uses the full sample.
 
 Existing saved Vasicek runs are read from the same `results/generated/vasicek-dashboard/runs/` folder. New saves use that folder too. The ten-week minimum rolling-lambda window, yield RMSE, and premium views are unchanged.
 

@@ -61,14 +61,18 @@ This is a rolling error summary of one fixed rate model. Changing the error wind
 
 ### Rolling rates and next-week forecasts
 
-Open **Estimation → Rolling forecasts**. The **Sample fit** view keeps the original full-sample estimates and fitted-error charts.
+Open **Estimation → Rolling estimates & forecasts**. The three top charts show how the estimates change as you move through the sample. Dashed lines show the full-sample estimates used for pricing.
 
-Choose a **Training window (weeks)**, from 10 upwards, and an **RMSE window (weeks)**. The starting choices are 260 training weeks and 52 error weeks. These are comparison settings, not values confirmed by the professor. The charts update when either value changes.
+Choose what information each Friday should use.
 
-For a forecast made this Friday:
+- **Rolling** keeps the most recent W weekly observations. The default is 260 weeks, about five years. You can go down to 10 weeks.
+- **Expanding** keeps the start date fixed and adds each new observation. Use this to see how extending the sample moves the estimates. The weeks control sets the minimum history before the first fit.
+- **RMSE window** controls how many weekly forecast errors go into each point on the lower right chart. It starts at 52 weeks.
 
-1. Take W consecutive weekly rate observations ending this Friday. Fit `r_next = a + b * r_now` using the W - 1 pairs inside that window.
-2. Calculate `theta = 1 - b`, `rbar = a / theta`, and `sigma = sqrt(sum(training_errors.^2) / (W - 3))`. Sigma is a standard deviation. The denominator allows for the two regression coefficients.
+The model makes a forecast each Friday in four steps.
+
+1. Fit `r_next = a + b * r_now` using consecutive weekly pairs through this Friday. A rolling window of W observations has W − 1 pairs. A missing week breaks a rolling window. Expanding fits skip pairs that cross a gap.
+2. Calculate `theta = 1 - b`, `rbar = a / theta` and the weekly shock size σ. Each fit uses the same estimator, persistence limit and σ calculation as **Sample fit**. For N pairs, the FRED comparison uses the sample standard deviation of the residuals. In the original setup, plain OLS uses `sqrt(sum(errors.^2) / (N - 2))`, and anchored OLS uses N − 1 in the denominator.
 3. Predict **next** Friday as `a + b * this_Friday_rate`. That next observation did not enter the fit.
 4. Once its rate is available, record `error = observed - forecast` and include it in forecast RMSE.
 
@@ -76,11 +80,11 @@ The top charts show rbar, theta and sigma at the date each fit ends. Rbar is an 
 
 The **last-rate rule** predicts that next week's rate equals this week's rate. Both RMSE values use exactly the same scored weeks. The summary reports RMSE across all those weeks; the line chart uses only complete trailing error windows. This is a historical one-week-ahead forecast check using the saved data copy, not a test with original real-time data vintages.
 
-Short windows often fail to give stable mean reversion. Orange points mark theta estimates whose `b` is outside `(0, 1)`. We keep those raw OLS forecasts in RMSE, so dropping unstable fits cannot make the error score look better. Rbar is blank for those windows; we do not force the parameters to fit the Vasicek assumptions. Even a stable fit can give a very large rbar when theta is close to zero. Flat-rate windows with no identifiable slope are skipped and counted through their saved status. Calendar gaps break training and error windows; they are never treated as one-week steps.
+Orange points on **r̄** show when the model limited the fitted persistence. Read these estimates carefully. With plain OLS, dividing by a tiny θ can make r̄ jump. Orange points on **θ** mark fits whose final `b` is outside `(0, 1)`. Their long-run rate is blank, but their forecasts still count toward RMSE. Flat windows with no identifiable slope are skipped. The saved CSV records the raw slope, whether it was capped and the fit status.
 
 Changing these controls leaves the main sample estimates, lambda, bond prices and term premiums unchanged. Pricing still uses the main sample's rate estimates; it is **not** a rolling forecast of the yield curve. **Pricing → Rolling lambda** remains a different calculation.
 
-Saves include `rolling_rate_forecasts.csv`, with training dates, coefficients, parameters, forecasts, observed targets, errors and status; `rate_forecast_rmse.csv`, with the two trailing RMSE series; and `rolling-rate-forecasts.png`. Saved runs includes the training length, scored-week count and both forecast RMSE values. Older runs show **Not recorded** for these new fields.
+Saves include `rolling_rate_forecasts.csv` for the individual fits and forecasts, `rate_forecast_rmse.csv` for both error histories and `rolling-rate-forecasts.png` for the charts. **Saved runs** shows the window type and length, scored-week count and both forecast RMSE values.
 
 New saved runs include the rate RMSE and window length in `summary.csv`, the full trailing series in `rate_rmse.csv`, and `rate-rmse.png`. Saved runs compares **Rate RMSE bp** separately from **Yield RMSE bp**. Older runs show **Not recorded** for rate RMSE.
 

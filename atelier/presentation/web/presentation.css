@@ -580,6 +580,98 @@ input[type=checkbox] {
   background: var(--input);
   color: var(--text)
 }
+.rate-switch {
+  margin-bottom: 4px;
+  max-width: 100%
+}
+.rate-switch [aria-pressed=true] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600
+}
+#rate-history {
+  --label: 175px;
+  --scale: 78px;
+  font-variant-numeric: tabular-nums;
+  padding-bottom: 16px
+}
+.rate-date,.rate-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px
+}
+.rate-date strong {
+  font-size: 16px;
+  color: var(--text)
+}
+.rate-row,.rate-graph {
+  display: grid;
+  grid-template-columns: var(--label) minmax(0,1fr);
+  align-items: center
+}
+.rate-row {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  margin-top: 10px
+}
+.rate-meta h3 { font-size: 14px; font-weight: 600 }
+.rate-meta strong {
+  display: block;
+  color: var(--ink);
+  font-size: 23px;
+  font-weight: 600;
+  margin: 4px 0
+}
+.rate-meta small,.rate-scale,.rate-ticks { font-size: 11px; color: var(--muted) }
+.rate-graph { grid-template-columns: var(--scale) minmax(0,1fr) }
+.rate-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-self: stretch;
+  text-align: right;
+  padding-right: 10px
+}
+.rate-track {
+  position: relative;
+  color: var(--ink);
+  cursor: crosshair
+}
+.rate-track svg { height: clamp(84px,11vh,130px) }
+.rate-pointer {
+  position: absolute;
+  inset: 0 auto 0 var(--cursor);
+  border-left: 1px solid var(--muted);
+  pointer-events: none
+}
+.rate-pointer i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--surface);
+  background: currentColor;
+  transform: translate(-55%,-50%)
+}
+.rate-scrub { margin: 4px 0 12px calc(var(--label) + var(--scale)) }
+.rate-ticks { position: relative; height: 21px }
+.rate-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap }
+.rate-ticks span:first-child { transform: none }
+.rate-ticks span:last-child { transform: translateX(-100%) }
+#rate-index { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer }
+#rate-status { color: var(--text); font-weight: 600 }
+@media (max-width: 700px) {
+  #rate-history { --label: 0px; --scale: 65px; padding: 12px }
+  .rate-row { grid-template-columns: minmax(0,1fr) }
+  .rate-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px }
+  .rate-meta strong { font-size: 19px }
+  .rate-switch .seg-button { font-size: 11px; padding: 7px }
+  .rate-ticks span:nth-child(even):not(:last-child) { display: none }
+}
 details {
   border-top: 1px solid var(--line);
   margin-top: 24px;

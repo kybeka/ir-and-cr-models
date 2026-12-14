@@ -65,7 +65,7 @@ premiumUI=weeklyVasicekPremiumPanel(premiumTab,@showPremiumCalculation,theme);
 estimationLayout=uigridlayout(estTab,[1 1]); estimationLayout.Padding=[0 0 0 0];
 estimationViews=uitabgroup(estimationLayout);
 sampleFitTab=uitab(estimationViews,'Title','Sample fit');
-forecastTab=uitab(estimationViews,'Title','Rolling forecasts');
+forecastTab=uitab(estimationViews,'Title','Rolling estimates & forecasts');
 forecastUI=weeklyVasicekForecastPanel(forecastTab,@updateRateForecast,theme);
 eg=uigridlayout(sampleFitTab,[2 3]); eg.ColumnWidth={350,'1x','1x'}; eg.RowHeight={'1x','1x'};
 left=uigridlayout(eg,[5 1]); left.Layout.Row=[1 2]; left.RowHeight={112,180,120,25,'1x'};
@@ -229,7 +229,8 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
             'Source',dataSource.Value,'RateEstimator',rateEstimator.Value, ...
             'Objective',objective.Value,'Maturities',cellfun(@(s) sscanf(s,'%f'),matList.Value), ...
             'RollingLambda',rollingCheck.Value,'WindowWeeks',windowWeeks.Value,'RateRMSEWindowWeeks',rmseWeeks.Value, ...
-            'RateTrainingWeeks',forecastUI.TrainingWeeks.Value,'ForecastRMSEWindowWeeks',forecastUI.ErrorWeeks.Value, ...
+            'RateWindowMode',forecastUI.Mode.Value,'RateTrainingWeeks',forecastUI.TrainingWeeks.Value, ...
+            'ForecastRMSEWindowWeeks',forecastUI.ErrorWeeks.Value, ...
             'PricingEstimator',pricingEstimator.Value);
     end
 
@@ -360,10 +361,12 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
 
     function updateRateForecast(~,~)
         if isempty(estimate) || dirty, return; end
+        estimate.Settings.RateWindowMode=forecastUI.Mode.Value;
         estimate.Settings.RateTrainingWeeks=forecastUI.TrainingWeeks.Value;
         estimate.Settings.ForecastRMSEWindowWeeks=forecastUI.ErrorWeeks.Value;
         estimate.RateForecast=rollingWeeklyVasicekRates(estimate.Dates,estimate.Rates, ...
             forecastUI.TrainingWeeks.Value,forecastUI.ErrorWeeks.Value,estimate.Settings);
+        model.Settings.RateWindowMode=estimate.Settings.RateWindowMode;
         model.Settings.RateTrainingWeeks=estimate.Settings.RateTrainingWeeks;
         model.Settings.ForecastRMSEWindowWeeks=estimate.Settings.ForecastRMSEWindowWeeks;
         model.RateForecast=estimate.RateForecast;
@@ -618,7 +621,7 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
                 runsTable.Data={}; title(compareAx,'Save a run to start comparing'); return;
             end
             display=savedRuns(:,{'Label','Source','RateEstimator','From','To','Sampling','Pairs','LongRun_pct','SampleMean_pct','GapClosed_pct_week', ...
-                'Shock_bp_week','HalfLife_years','RateRMSE_bp','RateTrainingWeeks','ForecastWeeks','ForecastRMSE_bp', ...
+                'Shock_bp_week','HalfLife_years','RateRMSE_bp','RateWindowMode','RateTrainingWeeks','ForecastWeeks','ForecastRMSE_bp', ...
                 'LastRateForecastRMSE_bp','Objective','PricingEstimator','Maturities_years','Lambda','LatestLambda','LambdaMode','WindowWeeks','PricingWeeks','YieldRMSE_bp'});
             display.From=string(display.From,'yyyy-MM-dd'); display.To=string(display.To,'yyyy-MM-dd');
             display.LongRun_pct=compose("%.2f",display.LongRun_pct);
@@ -647,9 +650,9 @@ weeklyVasicekTheme(fig); refreshRuns([],[]); refit([],[]);
             display.YieldRMSE_bp(~savedRuns.PricingComplete)="Not fitted";
             runsTable.Data=display;
             runsTable.ColumnName={'Name','Data','Rate estimator','Rates from','Rates to','Sampling','Pairs','rbar %','Sample mean %','Gap %/wk','Shock bp/wk', ...
-                'Half-life yr','Fitted RMSE bp','Training weeks','Forecast weeks','Forecast RMSE bp','Last-rate RMSE bp', ...
+                'Half-life yr','Fitted RMSE bp','Rate window','Training weeks','Forecast weeks','Forecast RMSE bp','Last-rate RMSE bp', ...
                 'Fit to','Estimator','Maturities (years)','lambda ref.','Latest lambda','Lambda mode','Window weeks','Priced weeks','Yield RMSE bp'};
-            runsTable.ColumnWidth={140,110,110,95,95,120,55,70,110,90,105,85,115,110,115,135,135,90,105,135,100,100,100,100,100,110};
+            runsTable.ColumnWidth={140,110,110,95,95,120,55,70,110,90,105,85,115,100,110,115,135,135,90,105,135,100,100,100,100,100,110};
             labels=cellstr(savedRuns.Label+" | "+savedRuns.SavedAt);
             choosers={compareA,compareB};
             for chooserIndex=1:numel(choosers)

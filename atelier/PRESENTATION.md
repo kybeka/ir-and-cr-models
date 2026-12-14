@@ -1,8 +1,50 @@
 # Preparing the atelier presentation
 
-Start with one question. How much better can we explain Treasury yields if
-we add one piece of information to the short rate? Keep the dates and
-maturities the same so the comparison is fair.
+Start with [the browser presentation](../presentation/index.html). At minute ten
+switch to MATLAB. Keep the [screenshot guide](../output/Atelier-visual-guide.html)
+on a second screen for numbered clicks and speaking notes. The
+[compact script](PRESENTER_SCRIPT.md) also includes launch steps and a fallback.
+
+## If you have five minutes
+
+Open the [baseline](../presentation/index.html) in a browser. Check the header
+for **Baseline** and **6 Nov 2026**. The first page should show **1,319 weeks**.
+Keep **Short rate + PC1** and **10Y** selected for the examples below. If the
+sample ends on a different Friday, the numbers will differ.
+
+1. **01 · The question** — “If we know the one-month Treasury rate, how much
+   does that tell us about the rest of the yield curve?” Point to the table.
+   “The curves look close on average, but they can miss by quite a lot in individual
+   weeks. We measure those misses across eight maturities. Smaller is better.”
+2. **02 · PCA → 03 · Vasicek** — “Yields of different maturities often move together.
+   We call that common movement the level, or PC1. We first try a model that
+   uses the short rate alone. It tends to drift back towards 1.84%, but slowly.
+   Our estimate puts the time to close half the gap at about five years.”
+3. **05 · N-Factor** — “First we estimate how rates move from week to week.
+   Then we keep that relationship fixed and find the price of risk that brings
+   model yields closest to observed yields. Adding the level cuts the error
+   from 60.1 to 38.6 basis points. Adding the slope takes it back up to 59.3.”
+4. **06 · Term premium** — “What does that mean for a ten-year bond? We
+   price it twice. With the price of risk set to zero, the average model yield
+   is 1.74%. With risk priced in, it’s 3.29%. The difference, 1.55 percentage
+   points, is our estimate of the term premium.” Point to **155.0 bp**.
+5. **07 · Curve forecast** — “Could we have predicted yields we hadn’t seen
+   yet? For the ten-year yield, looking thirteen weeks ahead, our error was
+   43.4 basis points. Just using today’s yield gave 47.9. We only beat that
+   simple rule at three of the eight maturities.”
+
+**One comparison worth showing.** In chapter 07, click **Handout model**.
+The 10Y forecast error rises from **43.4 to 73.2 bp**. Click **01** to show
+that the historical error across all maturities fell from **38.6 to 35.2 bp**.
+“Letting the price of risk change with the level helped explain the past.
+It didn’t help us predict the next thirteen weeks in this test.” Click
+**Constant baseline** to return.
+
+**If the projector or timing goes wrong**, stay on page 01 or use the table
+below. “Adding the overall level of yields helped most. Adding the slope
+made the fit worse. Even our best historical fit failed to beat an unchanged
+yield forecast at any of the eight maturities.” The two HTML files work
+offline. Keep them in their original folders so the switch works.
 
 ## Open the presentation
 
@@ -21,6 +63,10 @@ keeps CSV files, a MATLAB model, input fingerprints, JSON and HTML under
 Use the arrow keys to move between topics when an input control is not focused.
 Choose **Light view** if the room or projector makes the dark view hard to read.
 
+In **Vasicek · weekly fit**, select **Rolling window** to follow the long-run rate (r̄), the fraction of the gap closed each week (θ) and the typical weekly shock (σ). Choose a window from 10 to 1,040 weeks, depending on the sample. Click a chart or drag the slider to read all three values for the same Friday. Dashed lines show the full sample. Orange dots flag fits where the model limited persistence.
+
+To see what happens when you add four weeks to the sample, choose **Expanding window → Last 5 Fridays**. The first date stays fixed. The price and term premium charts continue to use the full sample.
+
 ## A 15-minute walkthrough
 
 | Time | View | What to explain |
@@ -30,7 +76,7 @@ Choose **Light view** if the room or projector makes the dark view hard to read.
 | 3 minutes | Vasicek weekly fit | Explain the long-run rate, slow mean reversion and unexpected weekly shock. |
 | 1 minute | Vasicek theory | Move one slider, then restore the lecture example. These parameters come from the example. |
 | 4 minutes | N-Factor | Start with **Short rate + PC1**, then add PC2. Show how the pricing error changes. Compare the baseline with the handout model. |
-| 3 minutes | Term premium | Set both lambda0 and Lambda to zero for the physical component. Open the state breakdown for one date and maturity. |
+| 3 minutes | Term premium | The dashboard already reprices with both λ⁰ and Λ set to zero. Start with the sample average, then open the state breakdown for one date and maturity. |
 | 1 minute | Curve forecast | Show the past-only test and its no-change comparison. Discuss what failed as well as what improved. |
 
 Keep **Model checks** for questions about volatility and how long changes in rates last.
@@ -50,6 +96,16 @@ percentage point.
 | Short rate | 60.1 bp | 60.1 bp | 60.1 bp |
 | Short rate + PC1 | 38.6 bp | 37.8 bp | 35.2 bp |
 | Short rate + PC1 + PC2 | 59.3 bp | 59.1 bp | 54.6 bp |
+
+**Why does PC1 appear twice?** The first PCA describes daily changes.
+Its first component explains 78.8% of their variation. For pricing, we
+calculate PCA again on weekly yield levels so the factors and one-month
+rate refer to the same Fridays.
+
+**What should we call the data?** We use the one-month Treasury yield as a
+stand-in for the short rate and sample it weekly. The FRED Treasury yields
+approximate the zero-coupon yields in the handout. Changing the compounding
+convention alone cannot turn a coupon bond into a zero-coupon bond.
 
 **Why did adding PC2 make the fit worse?** Open **How do the risk prices
 affect the fit?** in chapter 05 of the baseline. By default, we price only
@@ -117,6 +173,9 @@ forecast test fits the model on earlier data and checks it against later
 observed yields.
 
 ## Optional FRED connection
+
+Skip this section to present, change settings or rerun the models with the
+included data. You only need a key to download newer observations.
 
 Copy `.env.example` to `.env.local` and put your FRED key after `FRED_API_KEY=`.
 Alternatively, set that environment variable before starting MATLAB. The private

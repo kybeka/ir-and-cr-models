@@ -10,7 +10,7 @@ Our DGS1MO 1-month series starts in 2001. Going further back needs another sourc
 
 ## Extend rolling windows to an earlier historical sample
 
-The dashboard now implements rolling rbar, theta and sigma, plus past-only next-week forecasts, on the saved 1-month data from 2001 onwards. See **Estimation → Rolling forecasts** in the [dashboard guide](DASHBOARD.md#rolling-rates-and-next-week-forecasts).
+The dashboard now shows rolling and expanding estimates of r̄, θ and σ and next-week forecasts on the saved one-month data from 2001 onwards. See **Estimation → Rolling estimates & forecasts** in the [dashboard guide](DASHBOARD.md#rolling-rates-and-next-week-forecasts).
 
 The suggested earlier exercise runs through historical data up to the 2000s. It still needs an earlier short-rate source, the intended dates and a chosen window length. The existing rolling calculation can then be reused. It uses a fixed window, rather than an expanding window that keeps the start date fixed and adds observations.
 

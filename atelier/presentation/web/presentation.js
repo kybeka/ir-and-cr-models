@@ -40,11 +40,22 @@
   let bridge = null;
   let requestId = 0;
   let noticeTimer = null;
-  let activeTopic = topics.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
-  let modelIndex = 1;
-  let maturityIndex = Math.max(0, report.sample.maturities.indexOf(10));
-  let forecastCase = 'completed';
-  let componentDateIndex = -1;
+  // Keep the comparison on the same model and maturity, even on offline file links.
+  const [topic, query] = location.hash.slice(1).split('?');
+  const selection = new URLSearchParams(query);
+  let rateView = topic === 'vasicek-rolling' ? 1 : 0;
+  let rateWeeks = 260, rateSpan = 0, rateIndex = null;
+  let activeTopic = rateView ? 'vasicek' : topics.some(([id]) => id === topic) ? topic : 'overview';
+  const model = report.models.findIndex(m => m.key === selection.get('model'));
+  let modelIndex = model < 0 ? 1 : model;
+  const years = Number(selection.get('years'));
+  let maturityIndex = Math.max(0, report.sample.maturities.indexOf(report.sample.maturities.includes(years) ? years : 10));
+  let forecastCase = selection.get('forecast') === 'latest' ? 'latest' : 'completed';
+  let componentDateIndex = report.sample.dates.indexOf(selection.get('date'));
+  if (selection.get('theme') === 'light') {
+    document.documentElement.dataset.theme = 'light';
+    $('theme-button').textContent = 'Dark view';
+  }
   let theoryParameters = { ...report.theory.parameters };
 
   function colors() {
@@ -147,7 +158,7 @@
     const fitType = report.models[1].stateDependent ? 'State-dependent VAR risk prices' : report.settings.rolling ? 'Risk prices refitted each week' : 'Constant VAR risk prices';
     return chapter('01', 'Can a few factors explain the curve?', 'We start with Treasury yields, estimate how rates move, then price bonds. Every model uses the same sample and maturities.') +
       stats([['Matched pricing sample', `${s.pricingWeeks.toLocaleString()} weeks`, 'Friday end-of-period observations'], ['Yield maturities', `${s.maturities.length}`, `${maturity(s.maturities[0])} to ${maturity(s.maturities.at(-1))}`], ['Calibration', report.settings.rolling ? `${report.settings.windowWeeks}-week windows` : 'Full sample', fitType]]) +
-      `<div class="chart-row"><div>${plot('Average yield curve', 'Annual yield · %', lineChart(x, series, { label: 'Observed average curve compared with all three fitted models' }), 'The same observed curve is used for every model.')}</div><div><div class="section-head"><div><h2>How close is the fit?</h2><p>A smaller RMSE means a closer fit to observed yields</p></div></div>${comparisonTable()}<p class="table-explainer">1 basis point (bp) = 0.01 percentage point. These errors describe the historical fit. Chapter 07 tests forecasts on later dates.</p></div></div>` +
+      `<div class="chart-row"><div>${plot('Average yield curve', 'Annual yield · %', lineChart(x, series, { label: 'Observed average curve compared with all three fitted models' }), 'The curves show averages. The table measures the size of the errors week by week.')}</div><div><div class="section-head"><div><h2>How close is the fit?</h2><p>Lower root mean squared error (RMSE) means a closer fit.</p></div></div>${comparisonTable()}<p class="table-explainer">1 basis point (bp) = 0.01 percentage point. These errors describe the historical fit. Chapter 07 tests forecasts on later dates.</p></div></div>` +
       `<p class="takeaway"><strong>What we find:</strong> ${esc(best.name)} gives the lowest pricing RMSE under these settings. ${report.models[2].yieldRMSE > report.models[1].yieldRMSE ? 'Adding PC2 increases the pricing error in this sample.' : 'The forecast test shows how well each model predicts later yields.'}</p>` +
       `<details><summary>What stays the same, and what changes?</summary><div class="detail-body"><p>All three models use identical source days, maturities and yield targets. Vasicek uses only the short rate. The two-state VAR adds PC1; the three-state VAR adds PC2. Each model first estimates its own historical dynamics, then fits its selected risk prices.</p><p>The main PCA uses ${esc(report.pca.frequency.toLowerCase())} yield changes. The VAR separately uses PCA of weekly yield levels. With <strong>${esc(report.settings.riskSelection)}</strong>, ${report.settings.riskSelection === 'Level shock only' ? 'each VAR estimates PC1’s shock price and fixes the remaining prices at zero.' : 'every model estimates the prices of all its shocks.'}</p></div></details>`;
   }
@@ -161,10 +172,117 @@
       spreadSection(c, p) +
       `<details><summary>Weights, scores and the PCA used in the VAR</summary><div class="detail-body"><div class="formula"><math display="block"><msub><mi>PC</mi><mrow><mi>k</mi><mo>,</mo><mi>t</mi></mrow></msub><mo>=</mo><msubsup><mi>w</mi><mi>k</mi><mi>⊤</mi></msubsup><mo>(</mo><msub><mi>y</mi><mi>t</mi></msub><mo>−</mo><mover><mi>y</mi><mo>¯</mo></mover><mo>)</mo></math></div><p>The weights come from the covariance of yield changes. The history below projects yield levels onto those same weights. Eigenvector signs are chosen consistently; changing every sign of one component leaves the PCA fit unchanged.</p><p>The VAR uses a separate weekly-level PCA on the matched pricing observations. Its PC1 explains ${pct(p.weeklyExplained[0], 1)} of weekly level variance. This is a different calculation from the variance percentages above.</p></div>${plot('Factor history using these weights', 'Percentage points', lineChart(p.historyDates, names.map((label, j) => ({ label, color: [c.blue, c.sage, c.plum][j], values: column(p.history, j) })), { label: 'Yield-level projections on the main PCA weights through time' }))}</details>`;
   }
+  function rateControls() {
+    if (!Array.isArray(report.rateWindows) || !report.rateWindows.length) return '<p class="fine-print">Export this sample again in MATLAB to view rolling estimates.</p>';
+    const choices = ['Sample fit', 'Rolling window', 'Expanding window'];
+    return `<div class="segmented rate-switch" role="group" aria-label="Estimation history">${choices.map((label,i) =>
+      `<button type="button" class="seg-button" aria-pressed="${rateView === i}" data-rate-view="${i}">${label}</button>`).join('')}</div>`;
+  }
+
+  const parameters = [
+    { key: 'rbar', title: 'Long-run rate · r̄', unit: 'Annual rate', color: 'accent', factor: 100, digits: 3 },
+    { key: 'theta', title: 'Mean reversion · θ', unit: 'Gap closed per week', color: 'sage', factor: 100, digits: 4 },
+    { key: 'sigma', title: 'Shock size · σ', unit: 'Weekly standard deviation', color: 'blue', factor: 10000, digits: 2 }
+  ];
+  function rateValue(p, value, digits = p.digits) {
+    return Number.isFinite(value) ? num(value * p.factor,digits) + (p.key === 'sigma' ? ' bp' : '%') : '—';
+  }
+
+  function selectedHistory() {
+    return report.rateWindows.find(w => rateView === 1 ? w.mode === 'Rolling' && w.weeks === rateWeeks : w.mode === 'Expanding');
+  }
+
+  const rateY = (value, low, high) => high === low ? 50 : 92 - 84 * (value - low) / (high - low);
+
+  function rateHistory() {
+    const rolling = rateView === 1, dates = report.sample.shortRateDates;
+    const options = report.rateWindows.filter(w => w.mode === 'Rolling');
+    if (!options.some(w => w.weeks === rateWeeks)) rateWeeks = options.filter(w => w.weeks <= 260).at(-1)?.weeks;
+    const w = selectedHistory();
+    if (!w || w.weeks > dates.length) return '<p class="empty-state">This sample needs at least 10 weeks.</p>';
+    const first = Math.max(w.weeks - 1, rateSpan ? dates.length - rateSpan : 0);
+    const weeks = dates.slice(first);
+    const bounds = weeks.map(d => Date.parse(d));
+    const X = i => weeks.length === 1 ? 100 : 100 * (bounds[i]-bounds[0]) / (bounds.at(-1)-bounds[0]);
+    const windowChoices = options.map(o => `<option value="${Number(o.weeks)}" ${o.weeks === rateWeeks ? 'selected' : ''}>${Number(o.weeks)} weeks${o.weeks % 52 ? '' : ` · ${o.weeks/52}y`}</option>`).join('');
+    const spanChoices = [[0,'All dates'],[260,'Last 5 years'],[52,'Last year'],[5,'Last 5 Fridays']].map(([n,label]) => `<option value="${n}" ${rateSpan===n?'selected':''}>${label}</option>`).join('');
+    const controls = `<div class="controls-inline">
+      ${rolling ? `<label>Window <select id="rate-weeks">${windowChoices}</select></label>` : ''}
+      <label>Show <select id="rate-span">${spanChoices}</select></label>
+      <span class="fine-print">${rolling ? 'Each Friday, one week drops out and a new one comes in.' : `Each Friday adds a week to the sample starting ${dateText(dates[0])}.`}</span></div>`;
+    const count = w.capped.filter((flag,i) => i >= first && flag && Number.isFinite(w.rbar[i])).length;
+    const traces = parameters.map(p => {
+      const values = w[p.key].slice(first), ref = report.rate[p.key];
+      const valid = values.filter(Number.isFinite);
+      const low = Math.min(ref,...valid), high = Math.max(ref,...valid);
+      const Y = v => rateY(v,low,high);
+      let line = '', marks = '', drawing = false;
+      for (let i=0; i<weeks.length; i++) {
+        if (!Number.isFinite(values[i])) { drawing=false; continue; }
+        const x = (X(i)*8).toFixed(2), y = Y(values[i]).toFixed(2);
+        const gap = bounds[i]-bounds[i-1] > 7*86400000;
+        line += `${drawing && !gap ? 'L':'M'}${x},${y}`;
+        drawing=true;
+        if (p.key==='rbar' && w.capped[first+i]) marks+=`<circle cx="${x}" cy="${y}" r="2.2" fill="var(--amber)"/>`;
+        else if (weeks.length <= 12 || valid.length===1) marks+=`<circle cx="${x}" cy="${y}" r="3" fill="currentColor"/>`;
+      }
+      return `<div class="rate-row" data-low="${low}" data-high="${high}" style="--ink:var(--${p.color})">
+        <div class="rate-meta"><h3>${p.title}</h3><strong id="estimate-${p.key}"></strong><small>${p.unit}</small></div>
+        <div class="rate-graph"><div class="rate-scale"><span>${rateValue(p,high)}</span><span>${low===high ? '' : rateValue(p,low)}</span></div>
+        <div class="rate-track"><svg viewBox="0 0 800 100" preserveAspectRatio="none" role="img" aria-label="${p.title} through time">
+        <path d="M0 8 H800 M0 92 H800" stroke="var(--grid)" fill="none"/>
+        <path d="M0 ${Y(ref)} H800" stroke="var(--muted)" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" />
+        <path d="${line}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${marks}</svg>
+        <span class="rate-pointer"><i id="marker-${p.key}"></i></span></div></div></div>`;
+    });
+    const ticks = [...new Set([0,.25,.5,.75,1].map(f=>Math.round(f*(weeks.length-1))))].map(i=>{
+      const label = weeks.length>220 ? weeks[i].slice(0,4) : weeks.length>40 ? dateText(weeks[i]).replace(/^\d+ /,'') : dateText(weeks[i]).replace(/ \d{4}$/,'');
+      return `<span style="left:${X(i)}%">${esc(label)}</span>`;
+    }).join('');
+    const info = count ? ` · Orange dots mark capped fits (${count}). When θ is small, r̄ can jump.` : '';
+    return `${controls}<div id="rate-history" class="plot">
+      <div class="rate-date"><strong id="rate-period"></strong><span>Dashed lines show the full sample</span></div>
+      ${traces.join('')}
+      <div class="rate-scrub"><div class="rate-ticks">${ticks}</div>
+      <input id="rate-index" type="range" min="${first}" max="${dates.length-1}" step="1" aria-label="Week ending" /></div>
+      <div class="rate-caption"><span id="rate-status"></span><span>${esc(report.settings.estimator)}${info}</span></div></div>
+      <p class="takeaway">Move the slider to compare the three estimates on the same Friday. The full sample still sets the bond prices and term premiums.</p>`;
+  }
+
+  function inspectFriday() {
+    const slider = $('rate-index');
+    if (!slider) return;
+    const dates = report.sample.shortRateDates, i = Number(slider.value), first = Number(slider.min);
+    const w = selectedHistory();
+    rateIndex = i;
+    const start = rateView===1 ? i-w.weeks+1 : 0;
+    const percent = first===dates.length-1 ? 100 : 100*(Date.parse(dates[i])-Date.parse(dates[first]))/(Date.parse(dates.at(-1))-Date.parse(dates[first]));
+    $('rate-history').style.setProperty('--cursor',`${percent}%`);
+    $('rate-period').textContent = `${dateText(dates[start])} – ${dateText(dates[i])}`;
+    slider.setAttribute('aria-valuetext',dateText(dates[i]));
+    for (const p of parameters) {
+      const value=w[p.key][i], dot=$('marker-'+p.key);
+      $('estimate-'+p.key).textContent=rateValue(p,value);
+      dot.hidden=!Number.isFinite(value);
+      if (!dot.hidden) {
+        const scale=dot.closest('.rate-row').dataset;
+        dot.style.top=rateY(value,Number(scale.low),Number(scale.high))+'%';
+      }
+    }
+    $('rate-status').textContent = !Number.isFinite(w.theta[i]) ? 'Too little variation or missing weeks.' :
+      !Number.isFinite(w.rbar[i]) ? 'No stable long-run rate for this fit.' :
+      `${i-start+1} observations${w.capped[i] ? ' · Persistence capped' : ''}`;
+  }
+
   function vasicekView() {
+    if (rateView) {
+      return chapter('03', 'How stable are the Vasicek estimates?', 'Each Friday we refit the model using only the one-month rates available by then.') +
+        rateControls() + rateHistory();
+    }
     const c = colors(), r = report.rate, s = report.sample;
     const series = [{ label: 'Observed 1M rate', color: c.blue, values: s.shortRate.map(v => v * 100) }, { label: 'Estimated long-run rate', color: c.sage, values: s.shortRate.map(() => r.rbar * 100), dashed: true }];
     return chapter('03', 'One rate, a pull toward the mean.', 'The weekly model estimates how persistent the one-month rate is, where it tends to return, and the size of its unexpected movements.') +
+      rateControls() +
       `<div class="formula"><math display="block"><msub><mi>r</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>−</mo><msub><mi>r</mi><mi>t</mi></msub><mo>=</mo><mi>θ</mi><mo>(</mo><mover><mi>r</mi><mo>¯</mo></mover><mo>−</mo><msub><mi>r</mi><mi>t</mi></msub><mo>)</mo><mo>+</mo><mi>σ</mi><msub><mi>ε</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub></math></div>` +
       stats([['Long-run rate · r̄', pct(r.rbar), 'Annual rate level; not multiplied by 52'], ['Weekly mean reversion · θ', num(r.theta, 6), `${num(r.theta * 100, 2)}% of the gap closed per week`], ['Weekly shock size · σ', bp(r.sigma * 1e4), 'Standard deviation, not variance'], ['Half-life', `${num(r.halfLifeYears, 1)} years`, 'Time for an expected gap to halve']]) +
       plot('The short rate and its estimated long-run level', 'Annual rate · %', lineChart(s.shortRateDates, series, { label: 'One-month weekly short rate and fitted long-run rate' })) +
@@ -353,8 +471,22 @@
     $('main').innerHTML = views[activeTopic]() + `<div class="next-row"><p>${next ? 'Next topic' : 'Review the results'}</p><button class="next-button" data-topic="${next ? next[0] : 'overview'}" type="button">${next ? `${esc(next[1])} →` : 'Back to the question ↗'}</button></div>`;
     $('navigation').innerHTML = topics.map(([id, label], i) => `${id === 'forecast' ? '<div class="nav-group-label">Model evaluation</div>' : ''}<button type="button" class="nav-item${activeTopic === id ? ' active' : ''}" data-topic="${id}"${activeTopic === id ? ' aria-current="step"' : ''}><span class="nav-num">0${i + 1}</span>${label}</button>`).join('');
     for (const detail of $('main').querySelectorAll('details')) detail.open = expanded.includes(detail.querySelector('summary')?.textContent);
-    const paired = $('paired-view'); if (!paired.hidden) paired.href = paired.href.split('#')[0] + '#' + activeTopic;
+    const paired = $('paired-view');
+    if (!paired.hidden) {
+      const choices = new URLSearchParams();
+      if (modelIndex !== 1) choices.set('model', report.models[modelIndex].key);
+      if (report.sample.maturities[maturityIndex] !== 10) choices.set('years', report.sample.maturities[maturityIndex]);
+      if (componentDateIndex >= 0) choices.set('date', report.sample.dates[componentDateIndex]);
+      if (forecastCase === 'latest') choices.set('forecast', forecastCase);
+      if (document.documentElement.dataset.theme === 'light') choices.set('theme', 'light');
+      paired.hash = activeTopic + (choices.toString() ? '?' + choices : '');
+    }
     if (activeTopic === 'theory') drawTheory();
+    const slider = $('rate-index');
+    if (slider) {
+      slider.value = rateIndex ?? slider.max;
+      inspectFriday();
+    }
     if (focus) { $('main').focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'instant' }); }
   }
   function showNotice(message, error = false) {
@@ -367,6 +499,8 @@
   function setReport(value) {
     if (![1, 2].includes(value.schemaVersion) || !Array.isArray(value.models) || value.models.length !== 3 || !Array.isArray(value.sample?.dates) || !value.sample.dates.length) throw new Error('Choose a presentation-data.json file exported by this project.');
     report = value;
+    rateIndex = null;
+    if (!Array.isArray(report.rateWindows) || !report.rateWindows.length) rateView = 0;
     maturityIndex = Math.min(maturityIndex, report.sample.maturities.length - 1);
     $('course-data').textContent = JSON.stringify(report).replace(/</g, '\\u003c');
     const s = report.settings;
@@ -384,12 +518,19 @@
     document.querySelectorAll('.matlab-only').forEach(item => { item.hidden = !bridge; });
     document.querySelectorAll('.offline-only').forEach(item => { item.hidden = Boolean(bridge); });
     $('connection-label').textContent = bridge ? 'MATLAB calculations connected' : 'Offline presentation';
-    document.querySelector('.eyebrow').textContent = bridge ? 'Presentation · shared calculations' : 'USI · Interest Rate & Credit Risk Models';
+    const state = report.settings.riskPriceModel === 'State dependent';
+    document.querySelector('.eyebrow').textContent = state ? 'USI · Handout model · state-dependent VAR risk prices'
+      : report.settings.rolling ? 'USI · Rolling risk prices' : 'USI · Baseline · constant risk prices';
     $('settings-help').textContent = bridge ? 'Changes apply to all three models. Re-estimate explicitly; existing saved runs stay available.' : 'This report uses saved MATLAB results. Open the dashboard to recalculate a different sample.';
     [...$('settings-form').elements].forEach(element => { if (element.tagName !== 'BUTTON') element.disabled = !bridge; });
     $('save-button').textContent = bridge ? 'Save run' : 'Download results';
     const paired = $('paired-view'); paired.hidden = Boolean(bridge) || !report.offlinePair;
-    if (!paired.hidden) { const state = report.settings.riskPriceModel === 'State dependent'; const inStateFolder = /\/state-dependent\/(?:index\.html)?$/.test(location.pathname); paired.hidden = state !== inStateFolder; paired.href = (state ? '../index.html' : 'state-dependent/index.html') + '#' + activeTopic; paired.textContent = state ? 'Constant baseline ↗' : 'Handout model ↗'; }
+    if (!paired.hidden) {
+      const inStateFolder = /\/state-dependent\/(?:index\.html)?$/.test(location.pathname);
+      paired.hidden = state !== inStateFolder;
+      paired.href = state ? '../index.html' : 'state-dependent/index.html';
+      paired.textContent = state ? 'Constant baseline ↗' : 'Handout model ↗';
+    }
   }
   function send(action, settings) {
     if (!bridge) return;
@@ -403,6 +544,25 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
   document.addEventListener('click', event => {
+    const view = event.target.closest('[data-rate-view]');
+    if (view) {
+      rateView = Number(view.dataset.rateView);
+      renderMain();
+      document.querySelector('.rate-switch [aria-pressed=true]').focus({preventScroll:true});
+    }
+    const track = event.target.closest('.rate-track');
+    if (track) {
+      const box = track.getBoundingClientRect(), slider = $('rate-index');
+      const from = Number(slider.min), dates = report.sample.shortRateDates;
+      const start = Date.parse(dates[from]), end = Date.parse(dates.at(-1));
+      const target = start + (end-start) * (event.clientX-box.left)/box.width;
+      let nearest = from;
+      for (let i=from+1; i<dates.length; i++) {
+        if (Math.abs(Date.parse(dates[i])-target) < Math.abs(Date.parse(dates[nearest])-target)) nearest=i;
+      }
+      slider.value = nearest;
+      inspectFriday();
+    }
     const topic = event.target.closest('[data-topic]');
     if (topic) { activeTopic = topic.dataset.topic; renderMain(true); }
     if (event.target.closest('#reset-theory')) { theoryParameters = { ...report.theory.parameters }; renderMain(); }
@@ -412,10 +572,13 @@
     else if (['maturity-choice', 'component-maturity'].includes(event.target.id)) maturityIndex = Number(event.target.value);
     else if (event.target.id === 'forecast-case') forecastCase = event.target.value;
     else if (event.target.id === 'component-date') componentDateIndex = Number(event.target.value);
+    else if (event.target.id === 'rate-weeks') rateWeeks = Number(event.target.value);
+    else if (event.target.id === 'rate-span') rateSpan = Number(event.target.value);
     else return;
     renderMain();
   });
   $('main').addEventListener('input', event => {
+    if (event.target.id === 'rate-index') { inspectFriday(); return; }
     const key = event.target.dataset.theory;
     if (!key) return;
     const scale = Number(event.target.dataset.scale);
@@ -447,7 +610,13 @@
   $('html-button').addEventListener('click', () => send('openHTML'));
   $('refresh-button').addEventListener('click', () => send('refreshFRED'));
   $('load-results').addEventListener('change', async event => {
-    try { if (event.target.files[0]) { setReport(JSON.parse(await event.target.files[0].text())); showNotice('Saved results opened. The charts use that run’s data and settings.'); } }
+    try {
+      if (!event.target.files[0]) return;
+      setReport(JSON.parse(await event.target.files[0].text()));
+      // The neighbouring HTML belongs to the original export, not the imported run.
+      $('paired-view').hidden = true;
+      showNotice('Saved results opened. The charts use that run’s data and settings.');
+    }
     catch (error) { showNotice(error.message, true); }
   });
   document.addEventListener('keydown', event => {

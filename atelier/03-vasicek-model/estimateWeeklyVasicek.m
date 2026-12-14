@@ -12,6 +12,7 @@ if ~isfield(settings,'MaxRoot')
 end
 if ~isfield(settings,'RateRMSEWindowWeeks'), settings.RateRMSEWindowWeeks=52; end
 if ~isfield(settings,'RateTrainingWeeks'), settings.RateTrainingWeeks=260; end
+if ~isfield(settings,'RateWindowMode'), settings.RateWindowMode='Rolling'; end
 if ~isfield(settings,'ForecastRMSEWindowWeeks'), settings.ForecastRMSEWindowWeeks=52; end
 Delta=1/52;
 if settings.ReferenceCalculation

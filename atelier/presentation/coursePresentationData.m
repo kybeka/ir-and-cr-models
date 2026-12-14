@@ -17,6 +17,7 @@ report=struct('schemaVersion',2,'generatedAt',char(datetime('now','Format','yyyy
     'standardErrors',rate.StandardErrors,'capped',rate.WasCapped,'rawPersistence',rate.RawPersistence, ...
     'rmseBP',rate.RateRMSE,'fitted',rate.Fitted,'actualNext',rate.Fitted+rate.Residual, ...
     'pairDates',{cellstr(iso(rate.PairDates))}));
+report.rateWindows=rateWindows(c.Data,s);
 report.inputs=table2struct(c.InputFiles);
 historyDates=p.Dates; history=p.Scores;
 if isfield(p,'LevelDates'), historyDates=p.LevelDates; history=p.LevelScores; end
@@ -108,6 +109,25 @@ report.facts=struct('maturities',sf.Maturities, ...
     'volBP',L.Vol_bp,'correlation',L.Correlation,'lowRateMeanVolBP',L.LowRateMeanVol_bp, ...
     'highRateMeanVolBP',L.HighRateMeanVol_bp,'lowRateBlocks',L.LowRateBlocks, ...
     'vasicekVolBP',L.VasicekVol_bp,'vasicekChangeVolBP',L.VasicekChangeVol_bp));
+end
+
+function windows=rateWindows(data,settings)
+% The offline charts use the same estimator and cap as the MATLAB workspace.
+lengths=[10 26 52 104 260 520 1040];
+lengths=lengths(lengths<=numel(data.Dates));
+windows=struct([]);
+for k=1:numel(lengths)+1
+    if k<=numel(lengths)
+        settings.RateWindowMode='Rolling'; weeks=lengths(k);
+    else
+        settings.RateWindowMode='Expanding'; weeks=10;
+    end
+    fit=rollingWeeklyVasicekRates(data.Dates,data.ShortRate,weeks,52,settings);
+    t=fit.Series;
+    item=struct('mode',fit.Mode,'weeks',weeks,'rbar',t.Rbar_decimal, ...
+        'theta',t.Theta_weekly,'sigma',t.Sigma_weekly,'capped',t.WasCapped);
+    if k==1, windows=item; else, windows(k)=item; end
+end
 end
 
 function text=iso(dates)

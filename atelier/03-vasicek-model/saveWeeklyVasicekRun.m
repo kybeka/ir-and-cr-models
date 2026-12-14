@@ -38,6 +38,7 @@ summary.RateRMSEWindowWeeks=s.RateRMSEWindowWeeks;
 summary.PricingEstimator="Not fitted";
 if model.PricingComplete, summary.PricingEstimator=string(model.EstimatorMethod); end
 summary.RateTrainingWeeks=s.RateTrainingWeeks;
+summary.RateWindowMode=string(model.RateForecast.Mode);
 summary.ForecastRMSEWindowWeeks=s.ForecastRMSEWindowWeeks;
 summary.ForecastWeeks=model.RateForecast.ScoredWeeks;
 summary.ForecastRMSE_bp=model.RateForecast.RMSE_bp;

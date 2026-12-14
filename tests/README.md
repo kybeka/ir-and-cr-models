@@ -71,7 +71,7 @@ These checks passed in MATLAB R2026a on December 7, 2026. MATLAB code analysis r
 
 Pricing now opens with rolling lambda enabled over 10 weeks. The dashboard check expects that setting; the premium check selects a full-sample lambda explicitly before testing the constant-premium case. The fitted maturity table labels each row 1Y, 2Y, and so on.
 
-Run `checkWeeklyVasicekForecasts` for **Estimation → Rolling forecasts**. It checks the regression against an independent calculation; known parameters and sigma; training/target dates; ten-week windows; missing weeks; unchanged forecasts when future data changes; unstable fits retained in the error score; the last-rate baseline on matching dates; and the latest unscored forecast. It also checks the embedded controls, unchanged pricing, plotted parameters, saved forecasts, older summaries and stale-input handling.
+Run `checkWeeklyVasicekForecasts` for **Estimation → Rolling estimates & forecasts**. It checks both window types against independent regressions, including ten-week windows, missing weeks, persistence caps, changes to future data and unstable fits. It also checks the baseline, forecast dates, unchanged pricing, plotted parameters, saved forecasts, older summaries and stale inputs.
 
 The rolling-forecast checks, existing fitted-RMSE checks and weekly-sample checks passed on December 7, 2026. With 260 training observations and the saved Friday data, there are 1,059 scored next-week forecasts. Forecast RMSE is 14.2835 bp, versus 14.1576 bp for the last-rate rule on those same dates. This comparison does not show a forecasting improvement over that baseline.
 

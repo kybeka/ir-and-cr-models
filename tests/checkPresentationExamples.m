@@ -13,6 +13,17 @@ comparison=buildCourseComparison(fullfile(root,'data','raw'));
 report=coursePresentationData(comparison,fullfile(root,'data','raw'));
 assert(numel(report.sample.dates)==numel(report.sample.sourceDates));
 assert(report.rate.sigma==comparison.Rate.sigma && numel(report.models)==3);
+windows=report.rateWindows;
+assert(isequal([windows(1:end-1).weeks],[10 26 52 104 260 520 1040]));
+assert(strcmp(windows(end).mode,'Expanding'));
+for key={'rbar','theta','sigma'}
+    name=key{1};
+    assert(abs(windows(end).(name)(end)-report.rate.(name))<1e-12);
+    assert(all(isnan(windows(1).(name)(1:9))) && numel(windows(1).(name))==report.sample.observations);
+end
+native=rollingWeeklyVasicekRates(comparison.Data.Dates,comparison.Data.ShortRate,260,52,comparison.Settings);
+window=windows([windows.weeks]==260);
+assert(isequaln(window.rbar,native.Series.Rbar_decimal) && isequal(window.capped,native.Series.WasCapped));
 json=jsonencode(report);
 assert(~contains(json,{'/Users/','api_key','FRED_API_KEY'}),'The public report contains private configuration.');
 scratch=tempname; mkdir(scratch); cleanup=onCleanup(@() rmdir(scratch,'s'));
