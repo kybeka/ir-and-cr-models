@@ -1,6 +1,7 @@
 function ui = CourseDashboard(dataDir,outputDir)
 % Start with a guided presentation; keep the detailed course workspace intact.
 root=fileparts(fileparts(mfilename('fullpath')));
+addpath(fullfile(root,'atelier','01-yield-curves'));
 addpath(fullfile(root,'atelier','02-principal-component-analysis'),fullfile(root,'atelier','03-vasicek-model'), ...
     fullfile(root,'atelier','04-n-factor-model'),fullfile(root,'atelier','presentation'));
 if nargin<1, dataDir=fullfile(root,'data','raw'); end
@@ -18,10 +19,12 @@ presentation=uipanel(canvas,'BorderType','none','Units','pixels');
 drawnow; resizeViews([],[]);
 workspaceLayout=uigridlayout(workspace,[1 1]); workspaceLayout.Padding=[0 0 0 0];
 tabs=uitabgroup(workspaceLayout);
+curveTab=uitab(tabs,'Title','Yield curve');
 pcaTab=uitab(tabs,'Title','PCA'); vasicekTab=uitab(tabs,'Title','Vasicek');
 nFactorTab=uitab(tabs,'Title','N-Factor');
 weeklyVasicekTheme(fig); drawnow;
 [pca,vasicek,nFactor]=buildWorkspace(pcaTab,vasicekTab,nFactorTab,dataDir,outputDir);
+YieldCurvePanel(curveTab,dataDir);
 guided=CoursePresentationPanel(presentation,dataDir,fullfile(outputDir,'presentation'),@showWorkspace);
 tabs.SelectedTab=pcaTab; weeklyVasicekTheme(fig);
 ui=struct('Figure',fig,'Tabs',tabs,'PCATab',pcaTab,'VasicekTab',vasicekTab, ...
