@@ -37,7 +37,7 @@ ui=CourseDashboard(dataDir,fullfile(scratch,'runs')); closeCourse=onCleanup(@() 
 assert(isequal(warning('query',warningId),beforeWarning),'Startup changed the MATLAB warning settings.');
 useOriginalModelSetup(ui);
 assert(isvalid(sentinel),'The course launcher closed another window.');
-assert(isequal({ui.Tabs.Children.Title},{'PCA','Vasicek','N-Factor'}));
+assert(isequal({ui.Tabs.Children.Title},{'Yield curve','PCA','Vasicek','N-Factor'}));
 assert(isequal({ui.Vasicek.Tabs.Children.Title},{'Estimation','Pricing','Term premium','Calculations','Saved runs'}));
 assert(ui.Vasicek.Tabs.SelectedTab==ui.Vasicek.EstimationTab);
 assert(ui.Vasicek.Figure==ui.Figure && ui.Vasicek.ModelHost==ui.VasicekTab);
