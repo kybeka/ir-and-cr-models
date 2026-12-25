@@ -165,7 +165,7 @@
   function pcaView() {
     const c = colors(), p = report.pca, names = ['PC1 · level', 'PC2 · slope', 'PC3 · curvature'];
     const lines = names.map((label, j) => ({ label, color: [c.blue, c.sage, c.plum][j], values: column(p.loadings, j) }));
-    return chapter('02', 'Three familiar ways the curve moves.', 'PCA finds combinations of yields that move together: a change in level, a change in slope, and a bend in the middle.') +
+    return chapter('02', 'Three ways the curve moves: level, slope, curvature', 'PCA finds combinations of yields that move together: a change in level, a change in slope, and a bend in the middle.') +
       stats([['PC1', pct(p.explained[0], 1), 'of variance in the selected yield changes'], ['First three PCs', pct(p.cumulative[2], 1), 'of the same total variance'], ['Input', `${p.frequency} changes`, `${p.inputCount.toLocaleString()} observations`]]) +
       `<div class="chart-row equal">${plot('What each factor looks like', 'PCA weight · unitless', lineChart(p.maturities, lines, { zero: true, label: 'PCA weights by maturity for level, slope and curvature' }))}${plot('How much each component explains', 'Share of variance · %', varianceChart())}</div>` +
       `<div class="explain-grid">${[['Level', 'Yields across maturities tend to move in the same direction.'], ['Slope', 'Short and long yields move differently, changing how steep the curve is.'], ['Curvature', 'Middle maturities move differently from the ends.']].map(([title, text], j) => `<div><div class="factor-title"><i class="factor-dot" style="--series:${[c.blue, c.sage, c.plum][j]}"></i>PC${j + 1} · ${title}</div><p>${text}</p></div>`).join('')}</div>` +
