@@ -416,7 +416,7 @@
   }
   function forecastView() {
     const c = colors(), f = report.forecast;
-    const heading = chapter('07', 'Can the model predict a later curve?', 'Fit the model on the first part of the sample, freeze it, and compare its predictions with later observed yields.');
+    const heading = chapter('07', 'Can the model forecast the curve?', 'Fit the model on the first part of the sample, freeze it, and compare its predictions with later observed yields.');
     if (!f?.available) return heading + `<p class="empty-state">${esc(f?.message || 'This saved run predates the curve test. Estimate a new run in MATLAB to add it.')}</p>`;
     const x = vector(f.maturities), m = f.models[modelIndex], j = maturityIndex, h = f.horizonWeeks;
     const completed = forecastCase === 'completed';
