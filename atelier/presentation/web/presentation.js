@@ -281,7 +281,7 @@
     }
     const c = colors(), r = report.rate, s = report.sample;
     const series = [{ label: 'Observed 1M rate', color: c.blue, values: s.shortRate.map(v => v * 100) }, { label: 'Estimated long-run rate', color: c.sage, values: s.shortRate.map(() => r.rbar * 100), dashed: true }];
-    return chapter('03', 'One rate, a pull toward the mean.', 'The weekly model estimates how persistent the one-month rate is, where it tends to return, and the size of its unexpected movements.') +
+    return chapter('03', 'Mean reversion of the short rate', 'The weekly model estimates how persistent the one-month rate is, where it tends to return, and the size of its unexpected movements.') +
       rateControls() +
       `<div class="formula"><math display="block"><msub><mi>r</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>−</mo><msub><mi>r</mi><mi>t</mi></msub><mo>=</mo><mi>θ</mi><mo>(</mo><mover><mi>r</mi><mo>¯</mo></mover><mo>−</mo><msub><mi>r</mi><mi>t</mi></msub><mo>)</mo><mo>+</mo><mi>σ</mi><msub><mi>ε</mi><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow></msub></math></div>` +
       stats([['Long-run rate · r̄', pct(r.rbar), 'Annual rate level; not multiplied by 52'], ['Weekly mean reversion · θ', num(r.theta, 6), `${num(r.theta * 100, 2)}% of the gap closed per week`], ['Weekly shock size · σ', bp(r.sigma * 1e4), 'Standard deviation, not variance'], ['Half-life', `${num(r.halfLifeYears, 1)} years`, 'Time for an expected gap to halve']]) +
