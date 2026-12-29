@@ -7,7 +7,7 @@ addpath('atelier');
 CourseDashboard;
 ```
 
-You can also open `atelier/CourseDashboard.m` and press **Run**. The window starts in **Presentation** mode: a guided view of one matched sample, with the main charts first and detailed calculations below expandable sections. The same view is available offline in `presentation/index.html`.
+You can also open `atelier/CourseDashboard.m` and press **Run**. The window starts in **Presentation** mode. MATLAB builds this view from the included data each time you launch the dashboard.
 
 **Sample & method** changes the shared comparison's dates, data, estimator, risk-price choices and rolling window. **Save run** keeps the numerical results, input fingerprints, MATLAB model and standalone HTML together. **Open saved run** restores those results and their matching report. The offline browser version can inspect saved results; recalculating a new sample uses MATLAB.
 
@@ -15,9 +15,21 @@ Use the top-right selector or **Full workspace** in the presentation sidebar for
 
 | Tab | What is ready |
 | --- | --- |
+| Yield curve | Play the monthly Treasury yield history or move the slider to a specific month. |
 | PCA | Daily or monthly yield data, component loadings, explained variation, factor histories, and reconstruction errors. |
 | Vasicek | Estimation, Pricing, and Term premium, with Calculations and Saved runs after those three stages. |
 | N-Factor | PCA-based VAR estimation, constant or diagonal state-dependent risk prices, yield fits, forwards, individual-factor contributions, volatility by maturity, and saved runs. |
+
+## Offline browser export
+
+To build both views from the same dates and maturities, run these lines in MATLAB from the project folder.
+
+```matlab
+addpath(genpath('atelier'));
+exportCoursePresentationPair;
+```
+
+Open `presentation/index.html` for the baseline or `presentation/state-dependent/index.html` for the handout model. Keep the folders together so the links between views work. Each page includes the results, charts and fonts and opens offline without MATLAB. Repeating the command replaces the two local exports.
 
 ## PCA
 

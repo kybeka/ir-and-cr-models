@@ -57,13 +57,26 @@ For 3 August 2001 through 6 November 2026, using Friday observations:
 
 For the two-state model `[short rate, PC1]`, fitting both lambdas gives **37.778652 bp** yield RMSE over the full sample and **12.646019 bp** with 10-week recalibration. Fitting only lambda 2 gives **38.577752 bp** over the full sample. These targets were compared directly with the supplied code on the same data and dates.
 
-Chapter 05 also repeats the comparison with PC2 included. Estimating all three constant risk prices reduces RMSE from 59.30 to 59.07 bp. Both fits use the same weekly dynamics, dates and maturities. See the [walkthrough](PRESENTATION.md#what-to-say-about-the-results) for the comparison with state-dependent risk prices.
+With PC2 included, estimating all three constant risk prices reduces RMSE from 59.30 to 59.07 bp. Both fits use the same weekly dynamics, dates and maturities. Letting the price of level risk vary with PC1 gives 35.2 bp for the two-state model and 54.6 bp for the three-state model.
+
+To reproduce the baseline and save its results locally, run the following from the repository folder.
+
+```matlab
+addpath(genpath('atelier'));
+comparison = buildCourseComparison;
+disp(comparison.Summary);
+folder = saveCourseComparison(comparison, 'results/generated/presentation/runs');
+```
 
 ## Forecasts and volatility
 
 Chapter 07 fits PCA, weekly dynamics and risk prices on the first 80% of the sample. At each later forecast date it uses the information available then and compares its 13-week prediction with observed yields. It also scores a simple prediction that keeps the current curve unchanged.
 
+The default training sample ends on 15 October 2021. For the 10-year yield, the short rate plus PC1 gives a forecast RMSE of 43.4 bp with constant risk prices and 73.2 bp with state-dependent risk prices. Holding the yield unchanged gives 47.9 bp. The 13-week forecast windows overlap.
+
 Chapter 08 compares total weekly changes, including the predictable part. The N-Factor volatility chart answers a separate question. It measures only the unexpected part of the next move at each maturity.
+
+Gabriele contributed the PCA and spread comparison, the forecast and model checks, the dashboard colours and the comparison of risk-price choices.
 
 Run the calculation and dashboard checks in MATLAB.
 

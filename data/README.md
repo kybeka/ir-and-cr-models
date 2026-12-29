@@ -2,10 +2,11 @@
 
 All input files are in `raw/`. Keep their filenames and column names as they are: the scripts use them to find the right data.
 
-Optional authenticated FRED downloads are kept as separate snapshots in the
-ignored `private/fred-snapshots/` folder. They include provenance and original daily
-quotes. The supplied `raw/` files remain the reproducible class comparison.
-See the [connection instructions](../atelier/PRESENTATION.md#optional-fred-connection).
+## Optional FRED connection
+
+The included files work offline. To download newer observations, copy `.env.example` to `.env.local` in the project folder and enter your key after `FRED_API_KEY=`. You can also set that environment variable before starting MATLAB. Git ignores the local file.
+
+Choose **Refresh FRED** in the dashboard. The [FRED observations API](https://fred.stlouisfed.org/docs/api/fred/series_observations.html) supplies eleven daily Treasury series. MATLAB saves each download and its source details under `data/private/fred-snapshots/` and leaves `data/raw/` intact. To include newer dates, change the end date in **Sample & method**.
 
 ## Daily Treasury comparison data
 

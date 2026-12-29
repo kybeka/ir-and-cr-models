@@ -7,6 +7,23 @@ const { theoryCurve, componentRows } = require('../atelier/presentation/web/pres
 
 const root = path.resolve(__dirname, '..');
 const file = process.argv[2] || path.join(root, 'presentation/presentation-data.json');
+if (!process.argv[2] && !fs.existsSync(file)) {
+  // The lecture example also works in a fresh checkout without a MATLAB export.
+  const example = theoryCurve([0, 10], [0.03], { Kappa: 0.2, Rbar: 0.06, Sigma: 0.03, Lambda: -0.015 });
+  assert.equal(example.yields[0][0], 0.03);
+  assert(Math.abs(example.yields[0][1] - 0.04402377224015306) < 1e-12);
+  assert(Math.abs(example.longYield - 0.051) < 1e-12);
+
+  const model = {
+    stateNames: ['Short rate'], rateConstant: [0.01], rateByState: [[[0.01], [0.02]]],
+    premiumConstantBP: [[50], [50]], premiumByStateBP: [[[10], [20]]]
+  };
+  assert.equal(componentRows(model, 0).rateTotal, 250);
+  assert.equal(componentRows(model, 0).premiumTotal, 65);
+  assert.equal(componentRows(model, 0, 1).premiumTotal, 70);
+  console.log('PASS: browser theory and yield split examples. Run exportCoursePresentationPair in MATLAB for the full comparison.');
+  return;
+}
 const report = JSON.parse(fs.readFileSync(file, 'utf8'));
 const curve = theoryCurve(report.theory.tau, report.theory.rates, report.theory.parameters);
 let largestDifference = 0;

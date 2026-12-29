@@ -4,9 +4,7 @@ Notes, MATLAB code, and data for the atelier part of the course at USI.
 
 ## Where to start
 
-**No FRED API key is needed.** Clone the repo or [download the ZIP](https://github.com/kybeka/ir-and-cr-models/archive/refs/heads/main.zip) and extract the whole folder. Both the browser presentation and MATLAB use the same class sample of 1,319 weeks through 6 November 2026.
-
-**Browser** — Double-click `presentation/index.html` in the downloaded folder. The charts, fonts and saved results work offline. Open `output/Atelier-visual-guide.html` alongside it for annotated screenshots, or use the [speaker notes](output/pdf/Atelier-speaker-notes.pdf) and [printable guide](output/pdf/Atelier-visual-guide.pdf).
+**No FRED API key is needed.** Clone the repo or [download the ZIP](https://github.com/kybeka/ir-and-cr-models/archive/refs/heads/main.zip) and extract the whole folder. The default sample covers 1,319 weeks through 6 November 2026.
 
 **MATLAB** — Set **Current Folder** to the project folder containing `atelier/` and `data/`. Run these two lines in the Command Window.
 
@@ -15,11 +13,11 @@ addpath('atelier');
 CourseDashboard;
 ```
 
-The [course dashboard](atelier/COURSE_DASHBOARD.md) reads the [included CSV files](data/raw/). You can change the dates, switch methods and rerun the models offline. Only [**Refresh FRED**](atelier/PRESENTATION.md#optional-fred-connection) needs a personal key to download new data.
+The [course dashboard](atelier/COURSE_DASHBOARD.md) reads the [included CSV files](data/raw/). You can change the dates, switch methods and rerun the models offline. Only [**Refresh FRED**](data/README.md#optional-fred-connection) needs a personal key to download new data.
 
-The [presentation walkthrough](atelier/PRESENTATION.md) follows Treasury yields from PCA and weekly Vasicek through bond pricing and term premiums. It ends with a 13-week forecast test and model checks. Choose **Full workspace** for detailed controls and diagnostics.
+Choose **Full workspace** for detailed controls and diagnostics. To view the baseline and handout models in a browser, [generate the offline files in MATLAB](atelier/COURSE_DASHBOARD.md#offline-browser-export). Git ignores these local exports.
 
-The [handout version](presentation/state-dependent/index.html) adds diagonal state-dependent risk prices. The header links it to the original constant-price baseline. Both include forward rates, the exact individual-state decomposition, a past-only curve test and model diagnostics. See [the equation map](atelier/FACTOR_YIELDS.md) for coverage of `factor_yields.pdf`.
+The handout model adds diagonal state-dependent risk prices. See [the equation map](atelier/FACTOR_YIELDS.md) for coverage of `factor_yields.pdf`.
 
 The [shared-code comparison setup](atelier/CALCULATION_COMPARISON.md) uses daily FRED data, plain or anchored OLS, and matching weekly pricing calculations. The original GSW inputs remain selectable.
 

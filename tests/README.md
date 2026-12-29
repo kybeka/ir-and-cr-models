@@ -20,12 +20,17 @@ simulated responses and does not use a real key or make a network request.
 The existing course and shared-code regression checks remain applicable in
 **Full workspace** mode.
 
-`node tests/checkPresentationWeb.js` checks the browser's adjustable theory
-formula against the MATLAB values embedded in the saved report. It needs Node
-but no installed JavaScript packages. Browser review covered navigation, formulas,
-model and maturity choices, theory controls, factor breakdowns, light/dark views and
-projector-size layouts. The automated browser file-picker check was interrupted
-by a tool failure; MATLAB saved-run reopening passed its integration check.
+`node tests/checkPresentationWeb.js` needs only Node.js. In a fresh checkout it
+checks the lecture example and a small yield decomposition. When the baseline
+export exists it checks the full report instead.
+
+For a comparison with both MATLAB models, [generate the offline views](../atelier/COURSE_DASHBOARD.md#offline-browser-export)
+and run both commands from the project folder. An explicit path requires the file to exist.
+
+```sh
+node tests/checkPresentationWeb.js presentation/presentation-data.json
+node tests/checkPresentationWeb.js presentation/state-dependent/presentation-data.json
+```
 
 ## Shared-code calculation comparison
 

@@ -38,3 +38,10 @@ tmp/
 # Generated MATLAB outputs (supplied data and reference results are tracked)
 results/generated/
 *.asv
+
+# Local browser exports and speaker materials
+/presentation/
+/output/Atelier-visual-guide.html
+/output/pdf/Atelier-*.pdf
+/atelier/PRESENTATION.md
+/atelier/PRESENTER_SCRIPT.md
