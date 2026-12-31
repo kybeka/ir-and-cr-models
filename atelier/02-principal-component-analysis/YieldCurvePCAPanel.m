@@ -21,7 +21,7 @@ components=uispinner(dimensions,'Value',3,'Limits',[1 10],'Step',1,'RoundFractio
 runButton=uibutton(left,'Text','Run PCA','Tag','vasicek-primary','ButtonPushedFcn',@runPCA);
 saveButton=uibutton(left,'Text','Save PCA results','ButtonPushedFcn',@saveResults);
 status=uilabel(left,'WordWrap','on'); uilabel(left,'Text','Reconstruction error by maturity');
-fitTable=uitable(left,'ColumnName',{'Maturity','RMSE bp'},'ColumnWidth',{110,125},'RowName',{});
+fitTable=uitable(left,'ColumnName',{'Maturity','RMSE bp'},'ColumnWidth',{'110x','125x'},'RowName',{});
 note=uilabel(left,'WordWrap','on','FontSize',12);
 loadAx=uiaxes(layout); loadAx.Layout.Row=1; loadAx.Layout.Column=2;
 varianceAx=uiaxes(layout); varianceAx.Layout.Row=1; varianceAx.Layout.Column=3;
