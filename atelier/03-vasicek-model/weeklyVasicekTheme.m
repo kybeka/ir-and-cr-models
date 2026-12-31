@@ -8,6 +8,7 @@ theme=struct('Canvas',[.110 .110 .129],'Surface',[.149 .149 .176], ...
     'Premium',[.94 .55 .49],'Reference',[.78 .78 .83]);
 if nargin==0, return; end
 fig.Color=theme.Canvas;
+if isprop(fig,'Theme'), fig.Theme='dark'; end
 objects=findall(fig);
 for k=1:numel(objects)
     item=objects(k);
